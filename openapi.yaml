@@ -1,0 +1,94 @@
+openapi: 3.1.0
+info:
+  title: AUREON Read-only Market API
+  version: 1.0.0
+  description: Public market data from Bybit and Binance USDT perpetuals, plus paper-only journal access. No live exchange order operations.
+servers:
+  - url: https://aureon-market-api.example.workers.dev
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+paths:
+  /health:
+    get:
+      security: []
+      summary: Public health check
+      responses:
+        '200':
+          description: Service status
+  /v1/market/universe:
+    get:
+      summary: Get active USDT linear perpetual instruments on Bybit and Binance
+      responses:
+        '200':
+          description: Normalised instrument universe with source metadata
+  /v1/market/detail:
+    get:
+      summary: Get one symbol's market detail from one exchange
+      parameters:
+        - in: query
+          name: exchange
+          required: true
+          schema: { type: string, enum: [bybit, binance] }
+        - in: query
+          name: symbol
+          required: true
+          schema: { type: string, pattern: '^[A-Z0-9]{3,24}USDT$' }
+        - in: query
+          name: intervals
+          required: false
+          schema: { type: string, default: '5,15,60,240' }
+      responses:
+        '200':
+          description: Ticker, order book, trades, open interest, funding and candles
+  /v1/market/batch-detail:
+    get:
+      summary: Get market detail for up to four symbols on one exchange per request
+      parameters:
+        - in: query
+          name: exchange
+          required: true
+          schema: { type: string, enum: [bybit, binance] }
+        - in: query
+          name: symbols
+          required: true
+          schema: { type: string, description: Up to four comma-separated USDT symbols }
+      responses:
+        '200':
+          description: Batched per-symbol detail for one venue
+  /v1/liquidity/heatmap:
+    get:
+      summary: Heatmap availability status
+      responses:
+        '200':
+          description: Returns UNAVAILABLE until continuous order-book capture is implemented
+  /v1/paper/account:
+    get:
+      summary: Get the single paper account
+      responses:
+        '200': { description: Paper account state }
+  /v1/paper/positions:
+    get:
+      summary: Get open paper position
+      responses:
+        '200': { description: Paper position state }
+  /v1/paper/decisions:
+    post:
+      summary: Append an ENTER, WAIT or NO_TRADE decision; does not create a position
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision, summary]
+              properties:
+                decision: { type: string, enum: [ENTER, WAIT, NO_TRADE] }
+                summary: { type: string, maxLength: 4000 }
+      responses:
+        '201': { description: Decision journalled without creating a position }
+        '400': { description: Invalid decision }

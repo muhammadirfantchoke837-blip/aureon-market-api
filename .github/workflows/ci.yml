@@ -1,0 +1,41 @@
+name: AUREON CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aureon-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+
+      - name: Verify JavaScript syntax
+        run: npm run typecheck
+
+      - name: Run unit and safety tests
+        run: npm test
+
+      - name: Verify no deployment workflow is present
+        run: |
+          if find .github/workflows -maxdepth 1 -type f ! -name 'ci.yml' | grep -q .; then
+            echo 'Unexpected workflow found. Review before enabling deployments.'
+            exit 1
+          fi

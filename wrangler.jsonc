@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "aureon-market-api",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-04",
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  "triggers": { "crons": [] },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "aureon-paper-db",
+      "database_id": "REPLACE_WITH_NEW_AUREON_D1_DATABASE_ID",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    "ALLOWED_ORIGIN": "https://REPLACE-WITH-YOUR-CHATGPT-OR-APP-ORIGIN",
+    "BYBIT_BASE_URL": "https://api.bybit.com",
+    "BINANCE_BASE_URL": "https://fapi.binance.com",
+    "AUREON_API_VERSION": "1.0.0",
+    "PAPER_STARTING_EQUITY": "100"
+  }
+}
