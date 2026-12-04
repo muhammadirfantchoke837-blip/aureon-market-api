@@ -33,7 +33,7 @@ If an API connector is unavailable, credentials are not available server-side, t
 
 ## Current API capability gate
 
-Use references/API_CAPABILITIES.md as the source-of-truth capability matrix. In the current foundation:
+The current API capability gate, based on the source currently in this repository (not proof of deployment):
 - The market universe lists contract metadata; it is not a volume/liquidity ranking.
 - Market detail returns exchange-native endpoint payloads; it is not yet a complete common normalized market schema.
 - Batch detail is limited to four symbols per request and one exchange per request.
@@ -177,7 +177,7 @@ Do not silently change active weights, risk tier, leverage or stop rules after w
 
 ## Required daily report
 
-Use references/DAILY_REPORT_TEMPLATE.md. Include run time in PKT and UTC, source/as-of timestamps, data quality, BTC/ETH regime, top-ten candidate table only when a full-universe scan truly occurred, evidence-based scores, venue comparison, at most one trade plan, account impact, risk tier, entry trigger, SL, TP1–TP3, trailing logic, expiry, counter-thesis, open paper position, daily P&L/loss budget, journal learnings, final ENTER/WAIT/NO TRADE and next re-evaluation trigger.
+Produce a structured report with these sections: (1) run time in PKT and UTC, schema/strategy version and source/as-of timestamps; (2) data quality, exchange status and missing feeds; (3) BTC/ETH regime; (4) top-ten candidate table only when a full-universe scan truly occurred; (5) evidence-based scores and Bybit/Binance execution comparison; (6) at most one trade plan with direction, entry trigger, SL, TP1/TP2/TP3, trailing logic, expiry, risk, quantity, leverage, margin, liquidation buffer, costs and counter-thesis; (7) existing paper position and account equity, P&L, daily loss budget and open-position status; (8) journal learnings and proposed versioned improvements; (9) final ENTER/WAIT/NO TRADE with reason and next re-evaluation trigger.
 
 If the scanner or simulator is missing, say so prominently. Never fill missing fields with estimated-looking prices. Label estimates as estimates and unavailable feeds as UNAVAILABLE.
 
