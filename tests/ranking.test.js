@@ -28,7 +28,7 @@ test("top-ten market ranking combines Bybit and Binance USDT quote turnover", as
     BYBIT_BASE_URL: "https://api.bybit.test",
     BINANCE_BASE_URL: "https://fapi.binance.test"
   }, { limit: 10, minQuoteTurnover: 1000000 }, fetchImpl);
-  assert.equal(result.quality.status, "OK");
+  assert.equal(result.quality.status, "OK", JSON.stringify(result.quality));
   assert.equal(result.candidates.length, 1);
   assert.equal(result.candidates[0].symbol, "BTCUSDT");
   assert.equal(result.candidates[0].venues.bybit.quote_turnover_24h, "5000000");

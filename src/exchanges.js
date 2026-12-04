@@ -151,9 +151,10 @@ function normalizeLevels(levels) {
 }
 
 function normalizeCandles(raw, exchange, interval) {
+  const rows = Array.isArray(raw) ? raw : Array.isArray(raw?.list) ? raw.list : [];
   const duration = Number(interval) * 60_000;
   const now = Date.now();
-  const candles = (raw ?? []).map((row) => {
+  const candles = rows.map((row) => {
     if (exchange === "bybit") {
       const open = Number(row[0]);
       const closeTime = open + duration - 1;
@@ -179,7 +180,8 @@ function normalizeCandles(raw, exchange, interval) {
 }
 
 function summarizeTrades(raw, exchange) {
-  const trades = (raw ?? []).map((row) => {
+  const rows = Array.isArray(raw) ? raw : Array.isArray(raw?.list) ? raw.list : [];
+  const trades = rows.map((row) => {
     if (exchange === "bybit") {
       const side = String(row.side ?? "").toLowerCase() === "buy" ? "BUY" : "SELL";
       return { id: String(row.execId ?? row.tradeId ?? ""), price: String(row.price ?? ""), quantity: String(row.size ?? row.qty ?? ""), aggressor_side: side, timestamp: toIso(row.time ?? row.execTime), block_trade: Boolean(row.isBlockTrade) };

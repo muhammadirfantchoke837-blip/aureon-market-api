@@ -16,10 +16,10 @@ test("Bybit details expose a common normalized representation", async () => {
       price24hPcnt: "0.01", fundingRate: "0.0001", nextFundingTime: String(now + 3600000)
     }] };
     else if (path === "/v5/market/orderbook") result = { b: [["99.9", "2"]], a: [["100.1", "1"]], ts: String(now) };
-    else if (path === "/v5/market/recent-trade") result = [
+    else if (path === "/v5/market/recent-trade") result = { list: [
       { execId: "t1", price: "100", size: "2", side: "Buy", time: String(now) },
       { execId: "t2", price: "99.9", size: "1", side: "Sell", time: String(now) }
-    ];
+    ] };
     else if (path === "/v5/market/open-interest") result = { list: [{ openInterest: "500", timestamp: String(now) }] };
     else if (path === "/v5/market/funding/history") result = { list: [{ fundingRate: "0.0001", fundingRateTimestamp: String(now) }] };
     else if (path === "/v5/market/kline") result = { list: [[String(now - 3600000), "99", "101", "98", "100", "1000", "100000"]] };
