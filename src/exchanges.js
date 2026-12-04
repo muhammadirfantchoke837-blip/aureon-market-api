@@ -349,6 +349,6 @@ export async function getRankedUniverse(env, { limit = 10, minQuoteTurnover = 1_
       ...(binanceResultSet.status === "fulfilled" ? [{ exchange: "binance", endpoint: "/fapi/v1/ticker/24hr", status: "OK" }] : []),
       ...(binanceBookSet.status === "fulfilled" ? [{ exchange: "binance", endpoint: "/fapi/v1/ticker/bookTicker", status: "OK" }] : [])
     ],
-    quality: { status: sourceCount === 4 ? "OK" : sourceCount > 0 ? "DEGRADED" : "UNAVAILABLE", completeness: sourceCount / 5, warnings }
+    quality: { status: sourceCount === 5 ? "OK" : sourceCount > 0 ? "DEGRADED" : "UNAVAILABLE", completeness: Math.min(1, sourceCount / 5), warnings }
   };
 }
