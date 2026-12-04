@@ -28,7 +28,7 @@ Run:
 - npm run validate:skill
 
 ## How to use the Skill
-Read references/USAGE_AND_SCHEDULES.md. Use RUN AUREON to request a current analysis. The Skill is a playbook, not a scheduler, API connector or exchange client. Live data requires a supported server-side AUREON connector or a verified fresh data packet.
+Download the packaged Skill ZIP from the `aureon-intraday-analyst-skill` artifact on the latest successful AUREON CI run. The standalone Skill is also in SKILL.md. Read references/USAGE_AND_SCHEDULES.md and docs/SCHEDULE_TASK_PROMPT.md. Use RUN AUREON to request a current analysis. The Skill is a playbook, not a scheduler, API connector or exchange client. Live data requires a supported server-side AUREON connector or a verified fresh data packet.
 
 ## Current implementation status
 See docs/IMPLEMENTATION_STATUS.md. The current foundation does not yet perform a true full-market top-ten scan, normalize all market detail payloads, produce historical heatmaps, run paper fills, monitor positions, or schedule AI analysis. It must say WAIT / DATA CONNECTION NOT READY where appropriate.

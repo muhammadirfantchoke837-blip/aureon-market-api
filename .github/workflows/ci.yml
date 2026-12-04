@@ -36,6 +36,25 @@ jobs:
       - name: Validate portable analyst skill
         run: npm run validate:skill
 
+      - name: Package portable Skill for ChatGPT/Claude
+        run: |
+          mkdir -p dist/aureon-intraday-analyst
+          cp SKILL.md dist/aureon-intraday-analyst/SKILL.md
+          cat > dist/aureon-intraday-analyst/README.txt <<'EOF'
+          AUREON Intraday Analyst Skill
+          This ZIP contains a self-contained SKILL.md. Upload the ZIP in Claude Customize > Skills when custom Skills are available, or upload SKILL.md in an eligible ChatGPT Skills workspace. For ChatGPT Free, paste the task prompt and instructions as described in docs/SCHEDULE_TASK_PROMPT.md. The Skill does not connect to the private API or schedule itself.
+          EOF
+          cd dist
+          zip -qr ../aureon-intraday-analyst.zip aureon-intraday-analyst
+
+      - name: Upload portable Skill ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: aureon-intraday-analyst-skill
+          path: aureon-intraday-analyst.zip
+          if-no-files-found: error
+          retention-days: 90
+
       - name: Verify no deployment workflow is present
         run: |
           if find .github/workflows -maxdepth 1 -type f ! -name 'ci.yml' | grep -q .; then
