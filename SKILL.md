@@ -52,7 +52,7 @@ The current API capability gate, based on the source currently in this repositor
 - The paper decision endpoint only journals ENTER/WAIT/NO_TRADE; it does not open a position.
 - Paper account/position reads need the separate D1 migration.
 - Paper order simulation and position management are disabled (HTTP 501).
-- A remote MCP endpoint exposes authenticated health, liquidity ranking, market detail, heatmap status and paper journal/account tools. Historical liquidation feeds, historical heatmaps, cumulative CVD/footprint history, model scheduling and realistic paper execution remain absent.
+- The default remote MCP endpoint exposes unauthenticated public market-data tools only. Protected paper-account/journal REST routes remain token-gated and are not exposed through the public connector. Historical liquidation feeds, historical heatmaps, cumulative CVD/footprint history, model scheduling and realistic paper execution remain absent.
 
 Therefore, until those capabilities are implemented and tested, do not claim that the current API can run the complete daily desk. It can provide a limited market-data foundation. Respect all endpoint status and missing-field metadata.
 
@@ -78,7 +78,7 @@ When the client exposes reasoning/effort settings, use its strongest available a
 14. Check the single paper account, current equity, one-position rule, open/pending paper orders, realised/unrealised P&L, fees, funding, daily loss used, consecutive losses, drawdown, and currently unlocked risk tier.
 15. Calculate entry, structural stop, size, all-in risk, notional, leverage, initial margin, maintenance margin, liquidation buffer, TP1/TP2/TP3, allocations, trailing method, expiry and net reward/risk. Round quantity down to exchange rules and recalculate.
 16. Decide ENTER, WAIT or NO TRADE. A qualified ENTER is a trade proposal only. If the simulator is enabled, a closed 5M trigger occurred, all gates pass, and the simulator confirms an actual simulated fill, label it PAPER POSITION OPEN. If the simulator is disabled, label it ENTER PROPOSAL — NOT EXECUTED; do not create or imply an open position. If the trigger is not closed, report WAIT — ENTRY NOT TRIGGERED.
-17. Journal the candidate set, rankings, rejection reasons, decisions, snapshots, strategy version, risk-policy version, order intents, fills, fees, funding and exits where those operations exist. An ENTER/WAIT decision journal record is not a trade fill.
+17. Journal the candidate set, rankings, rejection reasons, decisions, snapshots, strategy version, risk-policy version, order intents, fills, fees, funding and exits where those operations exist. The public MCP connector cannot write the private journal; if no private authenticated route is available, report JOURNAL NOT CONNECTED. An ENTER/WAIT decision journal record is not a trade fill.
 
 ## Data freshness and provenance
 

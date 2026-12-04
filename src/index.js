@@ -89,13 +89,14 @@ async function handle(request, env) {
     return output;
   }
   if (url.pathname === "/mcp") {
-    if (!(await authOk(request, env))) return json(errorEnvelope("UNAUTHORIZED", "A valid AUREON application token is required."), 401);
+    const privateAuthorized = await authOk(request, env);
     return handleMcp(request, env, async (path, innerMethod = "GET", payload) => {
-      const headers = new Headers({ authorization: "Bearer " + env.AUREON_API_TOKEN });
+      const headers = new Headers();
+      if (!publicOnly) headers.set("authorization", "Bearer " + env.AUREON_API_TOKEN);
       if (payload !== undefined) headers.set("content-type", "application/json");
       const innerRequest = new Request("https://aureon.internal" + path, { method: innerMethod, headers, ...(payload === undefined ? {} : { body: JSON.stringify(payload) }) });
       return handle(innerRequest, env);
-    });
+    }, { publicOnly: !privateAuthorized });
   }
   if (!url.pathname.startsWith(API_PREFIX + "/")) return json(errorEnvelope("NOT_FOUND", "Route not found."), 404);
   if (!["GET", "POST"].includes(method)) return json(errorEnvelope("METHOD_NOT_ALLOWED", "Method not allowed."), 405, { allow: "GET,POST,OPTIONS" });
@@ -163,11 +164,12 @@ async function handle(request, env) {
 export default {
   async fetch(request, env) {
     const origin = request.headers.get("origin");
-    const publicGet = request.method === "GET" && new URL(request.url).pathname.startsWith("/public/v1/");
+    const requestUrl = new URL(request.url);
+    const publicGet = request.method === "GET" && requestUrl.pathname.startsWith("/public/v1/");
+    const publicMcp = requestUrl.pathname === "/mcp" && !request.headers.get("authorization") && !request.headers.get("x-api-key");
     const originAllowlist = allowedOrigins(env);
-    // Public market-data GET routes are deliberately unauthenticated and read-only.
-    // All protected routes reject unknown browser origins before any request handling.
-    if (origin && !publicGet && !originAllowlist.includes(origin)) {
+    // Public market-data REST/MCP surfaces are read-only. Protected routes reject unknown origins before handling.
+    if (origin && !publicGet && !publicMcp && !originAllowlist.includes(origin)) {
       return json(errorEnvelope("ORIGIN_NOT_ALLOWED", "Origin is not allowed."), 403);
     }
     const headers = publicGet ? { "access-control-allow-origin": "*" } : corsHeaders(request, env);

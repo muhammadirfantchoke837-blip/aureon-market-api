@@ -25,7 +25,16 @@ function textResult(value, isError = false) {
   return { resultType: "complete", content: [{ type: "text", text: serialized }], structuredContent: value && typeof value === "object" ? value : { value }, isError };
 }
 
-export async function handleMcp(request, env, callApi) {
+const PUBLIC_TOOL_NAMES = new Set([
+  "aureon_check_health",
+  "aureon_rank_usdt_perpetuals",
+  "aureon_get_market_detail",
+  "aureon_get_market_batch",
+  "aureon_heatmap_status"
+]);
+
+export async function handleMcp(request, env, callApi, { publicOnly = false } = {}) {
+  const exposedTools = publicOnly ? tools.filter((tool) => PUBLIC_TOOL_NAMES.has(tool.name)) : tools;
   if (request.method !== "POST") return json({ error: "MCP endpoint accepts POST only." }, 405);
   const contentType = request.headers.get("content-type") ?? "";
   if (!contentType.toLowerCase().includes("application/json")) return json({ error: "Content-Type must be application/json." }, 415);
@@ -80,22 +89,23 @@ export async function handleMcp(request, env, callApi) {
     }));
   }
   if (!modern && body.method === "ping") return json(response(id, {}));
-  if (body.method === "tools/list") return json(response(id, { tools, ttlMs: 60000, cacheScope: "public", _meta: modern ? { "io.modelcontextprotocol/serverInfo": SERVER_INFO } : undefined }));
+  if (body.method === "tools/list") return json(response(id, { tools: exposedTools, ttlMs: 60000, cacheScope: "public", _meta: modern ? { "io.modelcontextprotocol/serverInfo": SERVER_INFO } : undefined }));
   if (body.method !== "tools/call") return json(rpcError(id, -32601, "Method not found."), 404);
   const name = body.params?.name;
   const args = body.params?.arguments ?? {};
-  const definition = tools.find((item) => item.name === name);
+  const definition = exposedTools.find((item) => item.name === name);
   if (!definition) return json(response(id, textResult({ error: "Unknown AUREON tool.", tool: name }, true)));
   try {
     let path;
     let method = "GET";
     let payload;
     const intervals = Array.isArray(args.intervals) && args.intervals.length ? args.intervals.join(",") : "5,15,60,240";
+    const prefix = publicOnly ? "/public/v1" : "/v1";
     if (name === "aureon_check_health") path = "/health";
-    else if (name === "aureon_rank_usdt_perpetuals") path = "/v1/market/rank?limit=" + encodeURIComponent(args.limit ?? 10) + "&min_quote_turnover=" + encodeURIComponent(args.min_quote_turnover_usdt ?? 1000000);
-    else if (name === "aureon_get_market_detail") path = "/v1/market/detail?exchange=" + encodeURIComponent(args.exchange) + "&symbol=" + encodeURIComponent(args.symbol) + "&intervals=" + encodeURIComponent(intervals);
-    else if (name === "aureon_get_market_batch") path = "/v1/market/batch-detail?exchange=" + encodeURIComponent(args.exchange) + "&symbols=" + encodeURIComponent(args.symbols.join(",")) + "&intervals=" + encodeURIComponent(intervals);
-    else if (name === "aureon_heatmap_status") path = "/v1/liquidity/heatmap";
+    else if (name === "aureon_rank_usdt_perpetuals") path = prefix + "/market/rank?limit=" + encodeURIComponent(args.limit ?? 10) + "&min_quote_turnover=" + encodeURIComponent(args.min_quote_turnover_usdt ?? 1000000);
+    else if (name === "aureon_get_market_detail") path = prefix + "/market/detail?exchange=" + encodeURIComponent(args.exchange) + "&symbol=" + encodeURIComponent(args.symbol) + "&intervals=" + encodeURIComponent(intervals);
+    else if (name === "aureon_get_market_batch") path = prefix + "/market/batch-detail?exchange=" + encodeURIComponent(args.exchange) + "&symbols=" + encodeURIComponent(args.symbols.join(",")) + "&intervals=" + encodeURIComponent(intervals);
+    else if (name === "aureon_heatmap_status") path = publicOnly ? "/public/v1/liquidity/heatmap-status" : "/v1/liquidity/heatmap";
     else if (name === "aureon_get_paper_account") path = "/v1/paper/account";
     else if (name === "aureon_get_open_paper_positions") path = "/v1/paper/positions";
     else if (name === "aureon_log_paper_decision") { path = "/v1/paper/decisions"; method = "POST"; payload = args; }

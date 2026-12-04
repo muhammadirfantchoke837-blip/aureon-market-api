@@ -233,3 +233,39 @@ test("MCP current stateless requests reject missing required headers", async () 
   const body = await response.json();
   assert.equal(body.error.code, -32020);
 });
+
+
+test("public MCP discovery does not require a token", async () => {
+  const response = await worker.fetch(new Request("https://aureon.test/mcp", {
+    method: "POST",
+    headers: { "content-type": "application/json", origin: "https://claude.ai" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 21, method: "initialize", params: { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "public-client", version: "1.0" } } })
+  }), env);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("access-control-allow-origin"), "*");
+});
+
+test("public MCP tools list excludes private paper account and journal tools", async () => {
+  const response = await worker.fetch(new Request("https://aureon.test/mcp", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 22, method: "tools/list" })
+  }), env);
+  const body = await response.json();
+  const names = body.result.tools.map((tool) => tool.name);
+  assert.ok(names.includes("aureon_rank_usdt_perpetuals"));
+  assert.ok(names.includes("aureon_get_market_batch"));
+  assert.equal(names.includes("aureon_get_paper_account"), false);
+  assert.equal(names.includes("aureon_log_paper_decision"), false);
+});
+
+test("public MCP cannot call private paper journal tool", async () => {
+  const response = await worker.fetch(new Request("https://aureon.test/mcp", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 23, method: "tools/call", params: { name: "aureon_log_paper_decision", arguments: { decision: "WAIT", summary: "test" } } })
+  }), env);
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.result.isError, true);
+});
