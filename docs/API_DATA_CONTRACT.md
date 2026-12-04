@@ -1,5 +1,9 @@
 # AUREON API data contract v1.1
 
+## Public MCP mode
+
+`POST /mcp` without credentials exposes market-data-only tools (health, ranking, detail, batch detail and heatmap status). It cannot read the paper account or write the journal. When a valid server-side application token is supplied, the protected tool definitions become available. Do not configure public credentials in a client.
+
 ## Authentication
 GET /health is public. All /v1/* and POST /mcp require Authorization: Bearer <AUREON_API_TOKEN> or x-api-key: <AUREON_API_TOKEN>. Store the random 32+ character token as a Cloudflare Worker secret and in the connector's private request headers. Do not include it in GitHub, prompts, Skill files, browser code or screenshots.
 

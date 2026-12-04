@@ -24,7 +24,7 @@ Default to WAIT. Ten ranked candidates are not ten trade signals. The goal is ca
 
 ## Connector and client portability
 
-AUREON exposes one remote MCP endpoint at /mcp for compatible ChatGPT and Claude clients. It accepts Authorization: Bearer <token> or x-api-key: <token>; configure the secret only in the AI app's private connector settings, never in chat or this Skill. The same remote URL works across supported clients after connection. Claude remote MCP connectors work across web, Desktop, Cowork and mobile after connecting; mobile connector installation is beta. Current ChatGPT documentation restricts custom MCP connections to Business and Enterprise/Edu on web. Do not promise direct custom MCP access for ChatGPT Free, mobile or desktop. Consult references/USAGE_AND_SCHEDULES.md for exact limitations.
+AUREON's default remote MCP endpoint at /mcp is public and read-only. It exposes only health, liquidity ranking, market detail, batch detail and heatmap-status tools; it does not expose private paper-account or journal data. No connector token is required for this public tool set. Protected paper REST endpoints remain token-gated. This public MCP endpoint is reusable across Claude remote connectors and eligible ChatGPT custom-MCP workspaces; ChatGPT Free can use public REST routes through browsing. Consult references/USAGE_AND_SCHEDULES.md for plan and device details.
 
 ## Operating modes
 
@@ -78,7 +78,7 @@ When the client exposes reasoning/effort settings, use its strongest available a
 14. Check the single paper account, current equity, one-position rule, open/pending paper orders, realised/unrealised P&L, fees, funding, daily loss used, consecutive losses, drawdown, and currently unlocked risk tier.
 15. Calculate entry, structural stop, size, all-in risk, notional, leverage, initial margin, maintenance margin, liquidation buffer, TP1/TP2/TP3, allocations, trailing method, expiry and net reward/risk. Round quantity down to exchange rules and recalculate.
 16. Decide ENTER, WAIT or NO TRADE. A qualified ENTER is a trade proposal only. If the simulator is enabled, a closed 5M trigger occurred, all gates pass, and the simulator confirms an actual simulated fill, label it PAPER POSITION OPEN. If the simulator is disabled, label it ENTER PROPOSAL — NOT EXECUTED; do not create or imply an open position. If the trigger is not closed, report WAIT — ENTRY NOT TRIGGERED.
-17. Journal the candidate set, rankings, rejection reasons, decisions, snapshots, strategy version, risk-policy version, order intents, fills, fees, funding and exits where those operations exist. The public MCP connector cannot write the private journal; if no private authenticated route is available, report JOURNAL NOT CONNECTED. An ENTER/WAIT decision journal record is not a trade fill.
+17. Journal the candidate set, rankings, rejection reasons, decisions, snapshots, strategy version, risk-policy version, order intents, fills, fees, funding and exits where those operations exist. The public MCP connector cannot write the private journal; if no private authenticated route is available, report JOURNAL NOT CONNECTED. The public MCP connector cannot write the private journal; if no private authenticated route is available, report JOURNAL NOT CONNECTED. An ENTER/WAIT decision journal record is not a trade fill.
 
 ## Data freshness and provenance
 

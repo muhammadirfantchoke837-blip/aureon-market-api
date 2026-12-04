@@ -92,7 +92,7 @@ async function handle(request, env) {
     const privateAuthorized = await authOk(request, env);
     return handleMcp(request, env, async (path, innerMethod = "GET", payload) => {
       const headers = new Headers();
-      if (!publicOnly) headers.set("authorization", "Bearer " + env.AUREON_API_TOKEN);
+      if (privateAuthorized) headers.set("authorization", "Bearer " + env.AUREON_API_TOKEN);
       if (payload !== undefined) headers.set("content-type", "application/json");
       const innerRequest = new Request("https://aureon.internal" + path, { method: innerMethod, headers, ...(payload === undefined ? {} : { body: JSON.stringify(payload) }) });
       return handle(innerRequest, env);
