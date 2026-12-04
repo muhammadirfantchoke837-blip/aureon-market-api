@@ -43,6 +43,11 @@ jobs:
         run: |
           mkdir -p dist/aureon-intraday-analyst
           cp SKILL.md dist/aureon-intraday-analyst/SKILL.md
+          mkdir -p dist/aureon-intraday-analyst/references dist/aureon-intraday-analyst/prompts dist/aureon-intraday-analyst/docs
+          cp references/USAGE_AND_SCHEDULES.md dist/aureon-intraday-analyst/references/USAGE_AND_SCHEDULES.md
+          cp docs/COWORK_SCHEDULE_TASK_PROMPT.md dist/aureon-intraday-analyst/prompts/COWORK_SCHEDULE_TASK_PROMPT.md
+          cp docs/SCHEDULE_TASK_PROMPT.md dist/aureon-intraday-analyst/prompts/CHATGPT_FREE_SCHEDULE_TASK_PROMPT.md
+          cp docs/CLOUDFLARE_DEPLOYMENT.md dist/aureon-intraday-analyst/docs/CLOUDFLARE_DEPLOYMENT.md
           cat > dist/aureon-intraday-analyst/README.txt <<'EOF'
           AUREON Intraday Analyst Skill
           This ZIP contains a self-contained SKILL.md. Upload the ZIP in Claude Customize > Skills when custom Skills are available, or upload SKILL.md in an eligible ChatGPT Skills workspace. For ChatGPT Free, paste the task prompt and instructions as described in docs/SCHEDULE_TASK_PROMPT.md. The Skill does not connect to the private API or schedule itself.
