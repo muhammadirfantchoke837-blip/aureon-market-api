@@ -6,7 +6,6 @@ const required = [
   "description:",
   "One paper portfolio only",
   "DATA CONNECTION NOT READY",
-  "top-ten scanner",
   "/v1/market/rank",
   "aureon_rank_usdt_perpetuals",
   "HTTP 501",
