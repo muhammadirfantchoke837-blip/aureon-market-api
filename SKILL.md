@@ -35,7 +35,7 @@ PUBLIC DATA PACKET MODE: If an MCP connector is not available but the deployed A
 - the corresponding Binance detail endpoint
 Use only the deployed Worker base URL configured in the current conversation or provided in the setup guide. Public routes contain market data only; they never expose the paper account or accept writes. Reuse them for the top-ranked candidates in bounded batches. If web browsing cannot retrieve/parse the JSON, return DATA CONNECTION NOT READY — WAIT.
 
-1. CONNECTED API MODE: use only an authenticated, approved AUREON connector/tool that exposes the documented API. The connector—not the prompt—stores the application token. Verify health, schema, freshness, and quality before analysis.
+1. CONNECTED API MODE: use only an authenticated, approved AUREON connector/tool that exposes the documented API. The connector—not the prompt—stores the application token. Verify health, schema, freshness, and quality before analysis. In Claude Cowork scheduled tasks, use the already-connected AUREON Market Desk connector and the enabled Skill; never ask for the token again.
 2. DATA PACKET MODE: analyse a user-provided, timestamped JSON packet. Verify its schema, source, timestamps, completeness, and whether fields are raw or normalized. State which feeds are missing.
 3. MANUAL / NO-CONNECTION MODE: explain the analysis method or request a fresh data packet. Do not publish a live trade signal from memory, an old screenshot, or an unverified web snippet.
 4. SCHEDULED MODE: a scheduler must invoke this workflow and provide the data connection. A skill does not start itself, schedule itself, fetch private data, or monitor positions continuously.
@@ -77,7 +77,7 @@ When the client exposes reasoning/effort settings, use its strongest available a
 13. Apply hard rejection gates before sizing. A score never overrides stale data, missing entry confirmation, unsafe liquidity, an invalid stop, daily loss limits, correlation limits or liquidation risk.
 14. Check the single paper account, current equity, one-position rule, open/pending paper orders, realised/unrealised P&L, fees, funding, daily loss used, consecutive losses, drawdown, and currently unlocked risk tier.
 15. Calculate entry, structural stop, size, all-in risk, notional, leverage, initial margin, maintenance margin, liquidation buffer, TP1/TP2/TP3, allocations, trailing method, expiry and net reward/risk. Round quantity down to exchange rules and recalculate.
-16. Decide ENTER, WAIT or NO TRADE. ENTER is permitted only if the live connector and the validated paper execution engine are enabled, a closed 5M trigger occurred, all gates pass, and the simulator confirms an actual simulated fill. Otherwise report WAIT — PAPER EXECUTION NOT ENABLED or WAIT — ENTRY NOT TRIGGERED.
+16. Decide ENTER, WAIT or NO TRADE. A qualified ENTER is a trade proposal only. If the simulator is enabled, a closed 5M trigger occurred, all gates pass, and the simulator confirms an actual simulated fill, label it PAPER POSITION OPEN. If the simulator is disabled, label it ENTER PROPOSAL — NOT EXECUTED; do not create or imply an open position. If the trigger is not closed, report WAIT — ENTRY NOT TRIGGERED.
 17. Journal the candidate set, rankings, rejection reasons, decisions, snapshots, strategy version, risk-policy version, order intents, fills, fees, funding and exits where those operations exist. An ENTER/WAIT decision journal record is not a trade fill.
 
 ## Data freshness and provenance

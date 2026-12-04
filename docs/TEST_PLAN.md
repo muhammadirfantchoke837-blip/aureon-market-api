@@ -1,55 +1,55 @@
-# AUREON implementation and release test plan
+# AUREON release gates
 
-## Gate 0 — local foundation
-- [x] Worker route allowlist and public health response.
-- [x] Bearer token required for all `/v1/*` routes.
-- [x] Public Bybit/Binance GET adapters only.
-- [x] D1 schema for exactly one paper portfolio and journal.
-- [x] Heatmap marked unavailable without continuous sampling.
-- [x] Realistic simulator returns disabled status until tested.
-- [x] Unit/safety tests for validation, auth, CORS, data gaps and route restrictions.
+## Gate 0 — source / protocol foundation
+- [x] Bybit/Binance public GET-only adapters.
+- [x] Active USDT linear perpetual universe and top-ten liquidity shortlist.
+- [x] Normalized ticker, depth snapshot, tape-window delta, OI, funding and candles.
+- [x] Public data-only fallback routes; no public paper-account or journal access.
+- [x] Authenticated current MCP 2026-07-28 stateless endpoint and legacy handshake support.
+- [x] Single paper-account schema and decision journal.
+- [x] CI with 34 passing tests, Skill validation, MCP syntax and manual-only deployment validation.
 
-## Gate 1 — preview/exchange validation
-- [ ] Run `npm test`, `npm run typecheck` and Wrangler dry-run.
-- [ ] Test current Bybit/Binance instrument responses and pagination.
-- [ ] Confirm active USDT-settled linear perpetuals, native symbols, tick/step, min quantity/notional and funding intervals.
-- [ ] Validate candle units/timestamps and only use closed candles for triggers.
-- [ ] Test 403/429/5xx, malformed JSON, timeout, missing fields and partial exchange outage.
-- [ ] Ensure an unavailable venue results in DEGRADED/UNAVAILABLE, never copied values from the other exchange.
-- [ ] Verify no API key or signed header is sent upstream.
+## Gate 1 — Cloudflare setup and live exchange connectivity
+- [ ] Create separate aureon-paper-db and aureon-market-api Worker.
+- [ ] Add CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID and AUREON_API_TOKEN GitHub secrets.
+- [ ] Run manual AUREON Cloudflare deploy workflow.
+- [ ] Verify deployed health, MCP discovery/tools, public rank endpoint and D1 single account.
+- [ ] Measure live Bybit/Binance reachability from Cloudflare; test regional 403/451/429 and partial outages.
 
-## Gate 2 — data quality and resource budgets
-- [ ] Measure subrequests, CPU, response time, bytes and exchange request weight per route.
-- [ ] Preserve bounded symbol batch and upstream concurrency.
-- [ ] Test source timestamps, stale fields, inconsistent prices and exchange clock skew.
-- [ ] Add bounded caching/backoff/circuit breakers; do not aggressively retry 403/429.
-- [ ] Do not enable scheduled snapshots until request/storage budgets are understood.
+## Gate 2 — market data and analysis quality
+- [ ] Verify contract pagination and active market list completeness.
+- [ ] Verify ranking coverage, all-market turnover and venue comparison.
+- [ ] Verify candle timestamps/closed flags and source freshness.
+- [ ] Validate normalized depth, trade aggressor sides, OI/funding fields and units.
+- [ ] Add per-field exchange source timestamps and stale-data rejection.
+- [ ] Add continuous order-book collector for true historical liquidity heatmaps.
+- [ ] Add verified liquidation source or retain UNAVAILABLE.
+- [ ] Add documented multi-window CVD/footprint aggregation.
+- [ ] Measure Worker CPU/subrequests/response size/latency and D1 usage.
 
-## Gate 3 — realistic paper simulator (not enabled)
-- [ ] Deterministic market book-walk and limit queue approximation.
-- [ ] Conservative no-fill rules when depth/queue evidence is missing.
-- [ ] Stop-market trigger, slippage and adverse fill model.
-- [ ] Partial fills, residual quantity and idempotency.
-- [ ] Configured maker/taker fee schedules and funding settlements.
-- [ ] Tick/step/minimum-notional rounding.
-- [ ] Exchange-specific initial/maintenance margin and risk tiers.
-- [ ] Liquidation and stop-versus-liquidation buffer tests.
-- [ ] Atomic one-open-position and P&L reconciliation.
+## Gate 3 — realistic paper simulator (disabled)
+- [ ] Depth/book-walk market fills.
+- [ ] Limit no-fill, partial-fill, crossing and conservative queue approximation.
+- [ ] Stop-market execution and adverse slippage.
+- [ ] Venue tick/step/minimum-notional rounding.
+- [ ] Configured maker/taker fees and funding settlement.
+- [ ] Server-side risk budget and dynamic size enforcement.
+- [ ] Venue-specific isolated margin, maintenance margin, risk tiers and liquidation buffers.
+- [ ] Idempotency, atomic single-position constraint, fill ledger and P&L/equity reconciliation.
+- [ ] Deterministic simulator tests before enabling the routes.
 
-## Gate 4 — operational security
-- [ ] Independent Worker and D1 confirmed.
-- [ ] App token stored as Cloudflare secret; never committed or sent to browser.
-- [ ] Exact CORS allowlist and rate limiting.
-- [ ] No exchange trading keys, signed endpoints or live trading routes.
-- [ ] D1 recovery process and redacted observability reviewed.
-- [ ] Cron remains empty until separately approved.
+## Gate 4 — paper position monitoring / learning
+- [ ] Five-minute monitor with mark, stop, TP and trailing transitions.
+- [ ] TP1/TP2/TP3 partial exits.
+- [ ] Daily loss lockout and two-consecutive-loss pause enforced server-side.
+- [ ] Win rate, expectancy, profit factor, drawdown, R multiple, MAE/MFE and per-regime/venue analytics.
+- [ ] Versioned strategy and walk-forward/out-of-sample risk unlock process.
 
-## Gate 5 — paper observation
-- [ ] Observe at least 30 calendar days and a meaningful sample of paper trades.
-- [ ] Track net expectancy, profit factor, drawdown, MAE/MFE, fills and regime breakdown.
-- [ ] Record WAIT/NO TRADE opportunities to reduce selection bias.
-- [ ] Freeze strategy version for each evaluation window.
-- [ ] Run walk-forward and out-of-sample testing before changing risk tiers.
-- [ ] Real account remains shadow/read-only; no real execution in this project.
+## Gate 5 — assistant connection and schedules
+- [ ] Connect Claude remote MCP and enable the portable Skill; test web/Desktop/mobile.
+- [ ] For paid Claude Cowork, create 08:00 PKT daily scheduled task using docs/COWORK_SCHEDULE_TASK_PROMPT.md.
+- [ ] For eligible ChatGPT workspaces, test custom MCP on web; ChatGPT Free uses public web-browsing routes and cannot access private journal.
+- [ ] Verify scheduled tasks report blocked/degraded feeds without fabricating data.
+- [ ] Enable five-minute monitoring only after Gate 3 and Gate 4 pass.
 
-A successful CI run does not prove live exchange connectivity, profitability, trading readiness or production deployment.
+A CI pass or scheduled run does not establish profitability or readiness for real money.

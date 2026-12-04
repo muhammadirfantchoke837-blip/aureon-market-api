@@ -1,39 +1,35 @@
 # AUREON implementation status — 4 December 2026
 
-## Current state
-- GitHub repository exists and contains the foundation source, docs, tests and portable Skill.
-- GitHub CI for the first implementation commit succeeded (16 tests passed).
-- Repository is public. Do not commit credentials or private trading data.
-- No AUREON Worker or D1 database has been created/deployed/verified.
-- No AUREON authenticated connector to ChatGPT or Claude exists.
-- No full market-wide ticker/quote-volume scanner exists.
-- Market detail endpoint still returns venue-native payloads; canonical common schema is incomplete.
-- Continuous order-book history and genuine heatmap are absent.
-- Liquidation data is not implemented.
-- CVD/footprint aggregation and classification are not implemented.
-- Paper decisions can be journalled, but paper orders/positions cannot be simulated or managed yet (501).
-- No automated daily AI orchestration, active Cron schedule, or five-minute position monitor exists.
-- Current API health route does not establish actual upstream exchange reachability.
+## Implemented in the public repository
+- Portable AUREON analyst Skill and setup/scheduling instructions.
+- One Cloudflare Worker source and one D1 schema for a single 100 USDT paper portfolio.
+- Bybit V5 and Binance USDⓈ-M public GET-only adapters.
+- Active USDT linear-perpetual contract universe discovery.
+- Top-ten liquidity shortlist using combined 24h quote turnover, observed top-of-book spread and venue availability.
+- Normalized ticker, order-book snapshot, returned-window tape/taker delta, OI, funding and candle fields alongside raw venue payloads.
+- Public market-data GET fallback routes for ChatGPT Free; no account/journal data is public.
+- Authenticated remote MCP endpoint with current stateless 2026-07-28 request metadata and legacy initialize compatibility.
+- Single-account and paper decision-journal D1 schema.
+- Manual-only Cloudflare deployment workflow; no push/PR deploy and no Cron.
+- Claude Cowork scheduled-task prompt and ChatGPT Free daily-task prompt.
+- Latest GitHub CI: 34 tests passed, Skill validation passed, MCP syntax passed, manual-deploy guard passed (run 47317218874).
 
-## Completed in this update
-- Rewrote SKILL.md to include operating modes, actual endpoint capabilities, fail-closed behavior, scoring, data quality, risk-tier governance, realistic execution requirements, learning and reporting.
-- Added copy-ready usage guide and scheduled-task prompt.
-- Added capability matrix, daily report template, and implementation status.
-- Fixed CORS origin validation to happen before request handling, preventing a rejected Origin from triggering a paper-journal write.
-- Added a regression test for rejected cross-origin mutation.
-- CI validates Skill metadata and required safety statements.
+## Not deployed / requires account setup
+- User must create the separate Cloudflare D1 database and AUREON Worker, create a scoped Cloudflare API token, add GitHub repository secrets, and run the manual deploy workflow.
+- No AUREON Worker/D1 deployment or live connector is confirmed yet.
+- No ChatGPT or Claude account connector has been connected.
 
-## Remaining implementation gates
-1. Normalize venue payloads into a versioned common schema and implement an all-market ticker scanner/ranker.
-2. Complete market feature derivation and independently test candle closure, tape, CVD and OI/funding changes.
-3. Build rolling order-book capture for true heatmaps; add a verified liquidation data source or keep it unavailable.
-4. Add instrument fees, slippage model, risk tiers, maintenance margin, liquidation buffer and venue-comparison calculators.
-5. Create separate AUREON Cloudflare Worker and D1 resources. Apply only AUREON's migration after verifying the target DB.
-6. Test public exchange connectivity from the Worker, API quotas/subrequests/CPU/storage/freshness; add rate limiting and operational alerting.
-7. Implement and test realistic paper execution: market/limit/stop, no fills, partial fills, queue/depth approximation, costs, funding, idempotency and P&L reconciliation.
-8. Implement paper monitoring and daily journal/account reconciliation.
-9. Implement a secure server-side ChatGPT/Claude connector or model-API orchestrator; never put the app token in a client or Skill.
-10. Add scheduled data collection and AI analysis only after all earlier gates pass; exact 08:00 PKT requires a scheduler at 03:00 UTC.
-11. Observe a fixed strategy version over a meaningful paper sample; only then consider increasing the risk tier.
+## Features still disabled or incomplete
+- Realistic paper execution engine, simulated fills, partial TP execution, fee/funding/P&L accounting, stop/TP fills and position management.
+- Five-minute paper position monitoring.
+- Historical order-book capture / real liquidity heatmaps.
+- Verified liquidation feed and longer-window CVD/footprint aggregation.
+- Exact account-specific fee schedule and exchange margin/liquidation calculators.
+- Automatic equity/performance reconciliation and strategy analytics.
 
-A successful skill upload or CI run does not prove live analysis, profitability, execution readiness, or deployment.
+## Safe operating meaning
+- AI can produce a qualified trade proposal and journal ENTER/WAIT/NO_TRADE decisions.
+- Until simulator is implemented and confirms an actual fill, label every qualified signal ENTER PROPOSAL — NOT EXECUTED; do not imply there is an open position.
+- No live exchange order endpoints exist and no exchange trading keys are used.
+- Cron remains disabled. Five-minute monitoring and exact 08:00 server scheduling are not active.
+- A successful CI run proves repository checks only, not live connectivity, profitability, deployment or real-money readiness.

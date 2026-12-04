@@ -39,3 +39,7 @@ Worker: aureon-market-api. D1: aureon-paper-db. wrangler.jsonc intentionally con
 
 ## Cloudflare deployment
 Follow docs/CLOUDFLARE_DEPLOYMENT.md. Create the separate D1, create the Worker, add three GitHub Actions secrets and run the manual-only workflow. It never enables Cron or paper execution.
+
+
+## Daily scheduling
+For Claude Cowork paid plans, use docs/COWORK_SCHEDULE_TASK_PROMPT.md and schedule daily at 08:00 Asia/Karachi after connecting MCP. ChatGPT Free uses docs/SCHEDULE_TASK_PROMPT.md and public market-data fallback with flexible daily windows only.
