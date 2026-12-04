@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: aureon-ci-\${{ github.ref }}
+  group: aureon-ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
