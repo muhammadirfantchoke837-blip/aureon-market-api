@@ -13,7 +13,7 @@ const tools = [
   { name: "aureon_log_paper_decision", description: "Append a paper research decision (ENTER/WAIT/NO_TRADE) to the journal. This does NOT create a simulated order, fill or position. The realistic execution engine is still a separately gated feature.", inputSchema: { type: "object", properties: { decision: { type: "string", enum: ["ENTER","WAIT","NO_TRADE"] }, summary: { type: "string", minLength: 1, maxLength: 4000 } }, required: ["decision","summary"], additionalProperties: false }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } }
 ];
 
-function response(id, result) { return { jsonrpc: "2.0", id, result }; }
+function response(id, result) { return { jsonrpc: "2.0", id, result: { resultType: "complete", ...result } }; }
 function rpcError(id, code, message, data = undefined) {
   return { jsonrpc: "2.0", id: id ?? null, error: { code, message, ...(data === undefined ? {} : { data }) } };
 }
@@ -22,7 +22,7 @@ function json(body, status = 200) {
 }
 function textResult(value, isError = false) {
   const serialized = JSON.stringify(value);
-  return { content: [{ type: "text", text: serialized }], structuredContent: value && typeof value === "object" ? value : { value }, isError };
+  return { resultType: "complete", content: [{ type: "text", text: serialized }], structuredContent: value && typeof value === "object" ? value : { value }, isError };
 }
 
 export async function handleMcp(request, env, callApi) {
@@ -41,14 +41,36 @@ export async function handleMcp(request, env, callApi) {
   const id = body.id;
   const headerVersion = request.headers.get("mcp-protocol-version");
   const metaVersion = body.params?._meta?.["io.modelcontextprotocol/protocolVersion"];
-  if (headerVersion && metaVersion && headerVersion !== metaVersion) return json(rpcError(id, -32600, "HeaderMismatch: MCP-Protocol-Version does not match request metadata."), 400);
-  if (headerVersion === MODERN_PROTOCOL_VERSION && request.headers.get("mcp-method") && request.headers.get("mcp-method") !== body.method) return json(rpcError(id, -32600, "HeaderMismatch: Mcp-Method does not match the JSON-RPC method."), 400);
-  if (headerVersion === MODERN_PROTOCOL_VERSION && body.method === "tools/call" && request.headers.get("mcp-name") && request.headers.get("mcp-name") !== body.params?.name) return json(rpcError(id, -32600, "HeaderMismatch: Mcp-Name does not match the requested tool."), 400);
+  const modern = headerVersion === MODERN_PROTOCOL_VERSION || metaVersion === MODERN_PROTOCOL_VERSION;
+  const mismatch = (message) => json(rpcError(id, -32020, "HeaderMismatch: " + message), 400);
+  if (modern) {
+    if (!headerVersion || !metaVersion || headerVersion !== metaVersion) return mismatch("MCP-Protocol-Version must match request _meta.");
+    if (request.headers.get("mcp-method") !== body.method) return mismatch("Mcp-Method must match JSON-RPC method.");
+    if (body.method === "tools/call" && request.headers.get("mcp-name") !== body.params?.name) return mismatch("Mcp-Name must match tools/call params.name.");
+    if (!body.params?._meta?.["io.modelcontextprotocol/clientCapabilities"] || typeof body.params._meta["io.modelcontextprotocol/clientCapabilities"] !== "object") return mismatch("clientCapabilities must be supplied in request _meta.");
+  } else if (headerVersion && metaVersion && headerVersion !== metaVersion) {
+    return mismatch("MCP-Protocol-Version does not match request _meta.");
+  }
+  if (headerVersion && headerVersion !== MODERN_PROTOCOL_VERSION && !["2025-03-26", "2025-06-18", "2025-11-25"].includes(headerVersion)) {
+    return json(rpcError(id, -32021, "UnsupportedProtocolVersionError", { supportedVersions: [MODERN_PROTOCOL_VERSION] }), 400);
+  }
   if (body.method === "notifications/initialized" || (body.method.startsWith("notifications/") && id === undefined)) return new Response(null, { status: 202 });
-  if (body.method === "server/discover") return json(response(id, { protocolVersions: [MODERN_PROTOCOL_VERSION, "2025-11-25", "2025-06-18", "2025-03-26"], capabilities: { tools: { listChanged: false } }, serverInfo: SERVER_INFO }));
-  if (body.method === "initialize") {
+  if (body.method === "server/discover") {
+    return json(response(id, {
+      supportedVersions: [MODERN_PROTOCOL_VERSION],
+      capabilities: { tools: { listChanged: false } },
+      instructions: "AUREON is a paper-only research desk. Exchange access is public read-only. A paper decision journal entry is not an order or fill.",
+      ttlMs: 0,
+      cacheScope: "private",
+      _meta: { "io.modelcontextprotocol/serverInfo": SERVER_INFO }
+    }));
+  }
+  if (modern && (body.method === "initialize" || body.method === "ping")) {
+    return json(rpcError(id, -32601, "Method not found."), 404);
+  }
+  if (!modern && body.method === "initialize") {
     const requested = body.params?.protocolVersion ?? PROTOCOL_VERSION;
-    const supported = ["2025-03-26", "2025-06-18", "2025-11-25", MODERN_PROTOCOL_VERSION];
+    const supported = ["2025-03-26", "2025-06-18", "2025-11-25"];
     const protocolVersion = supported.includes(requested) ? requested : PROTOCOL_VERSION;
     return json(response(id, {
       protocolVersion,
@@ -57,9 +79,9 @@ export async function handleMcp(request, env, callApi) {
       instructions: "AUREON is paper-only and uses public read-only Bybit/Binance USDT perpetual market data. It does not place real orders. Check tool results' timestamps and quality. A journal decision is not a paper fill."
     }));
   }
-  if (body.method === "ping") return json(response(id, {}));
-  if (body.method === "tools/list") return json(response(id, { tools }));
-  if (body.method !== "tools/call") return json(rpcError(id, -32601, "Method not found."), 200);
+  if (!modern && body.method === "ping") return json(response(id, {}));
+  if (body.method === "tools/list") return json(response(id, { tools, ttlMs: 60000, cacheScope: "public", _meta: modern ? { "io.modelcontextprotocol/serverInfo": SERVER_INFO } : undefined }));
+  if (body.method !== "tools/call") return json(rpcError(id, -32601, "Method not found."), 404);
   const name = body.params?.name;
   const args = body.params?.arguments ?? {};
   const definition = tools.find((item) => item.name === name);

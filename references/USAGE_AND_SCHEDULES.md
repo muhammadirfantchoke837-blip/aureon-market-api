@@ -70,11 +70,25 @@ In ChatGPT Free, attach the Skill and ask ChatGPT to open the deployed public UR
 8. Return ENTER, WAIT or NO TRADE. Journal decisions only. A journal row is not an order fill.
 
 ## Scheduling
-A Skill does not schedule itself. ChatGPT Scheduled Tasks and Claude scheduling are separate product features.
-- ChatGPT Free can create a recurring task no more than once per day, but the timing uses flexible windows, not a guaranteed exact 08:00 PKT. A task cannot be assumed to call the private AUREON MCP connector on Free.
-- Claude remote connectors provide access to tools in supported clients, but uploading a Skill does not create a recurring task.
-- Exact 08:00 PKT = 03:00 UTC. A Cloudflare Cron can collect data at this time after deployment. It does not run a consumer ChatGPT/Claude subscription.
-- Fully automatic AI analysis requires a server-side orchestrator that calls an OpenAI API or Anthropic API using a separate API key and separately billed API usage. Keep the API provider and consumer subscription distinct.
+A Skill does not schedule itself. Use the host assistant's scheduler, which runs the Skill and its connected MCP tools.
+
+**Claude Cowork (best fit for one-click daily AUREON):**
+- Recurring scheduled tasks are available on paid Claude plans (Pro, Max, Ultra, Team and Enterprise) in Cowork/new Claude experience. Cowork is available on Desktop for paid plans; web/mobile availability depends on plan/rollout.
+- Scheduled tasks can use connected tools and Skills, run remotely, and be reviewed from Scheduled across surfaces. Connect AUREON first, upload/enable the Skill, then create a Cowork scheduled task using the prompt in docs/SCHEDULE_TASK_PROMPT.md.
+- Set cadence to daily and select the strongest available reasoning model / effort setting. Set tool approval so AUREON's paper journal tool is allowed; if set to Always Ask, the scheduled task may pause for your approval.
+- Schedule 08:00 Asia/Karachi where the UI allows. Confirm the schedule time-zone display. This is consumer subscription usage, not Anthropic API billing.
+- Free Claude users can connect the remote MCP connector and run manually, but Cowork scheduled task availability requires a paid plan.
+
+**ChatGPT:**
+- Your current Free plan can create a recurring task no more than once per day, but uses flexible time windows rather than guaranteed exact 08:00 PKT.
+- Custom MCP servers are currently supported for Business and Enterprise/Edu on ChatGPT web; ChatGPT custom MCP connection is not available on mobile, and not documented for Free. Use public read-only AUREON market-data routes through ChatGPT browsing on Free; private paper-account/journal tools require Claude MCP or an eligible ChatGPT workspace.
+- Create a ChatGPT task from Scheduled > New task; paste docs/SCHEDULE_TASK_PROMPT.md. Create from mobile if you want mobile push notifications. The task still cannot use private MCP on Free.
+
+Exact 08:00 PKT = 03:00 UTC. Cloudflare Cron is optional for independent data collection, not the recommended way to run the AI analysis when Claude Cowork scheduled tasks are available. A separate model API orchestrator is only needed if you want independent server-side scheduling/notifications outside ChatGPT/Claude subscriptions. That API usage is separately billed.
 
 ## Current activation status
 The repository contains Worker and MCP source. No AUREON Worker, D1, token, connected AI account, scheduled model orchestrator or paper simulator is confirmed active yet. Historical heatmaps and verified liquidation data are still unavailable. Do not claim a full trade desk until deployment and all missing capabilities are implemented and tested.
+
+
+## Current MCP protocol
+AUREON supports the stateless 2026-07-28 Streamable HTTP lifecycle (server/discover, per-request protocol/client metadata, required mirrored MCP request headers) and retains a compatibility path for legacy 2025 initialize clients. The modern discovery result exposes only supported modern protocol versions and includes the required cache hints. See the official MCP Streamable HTTP and changelog documents: https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/specification/2026-07-28/basic/transports/streamable-http.mdx and https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/specification/2026-07-28/changelog.mdx.

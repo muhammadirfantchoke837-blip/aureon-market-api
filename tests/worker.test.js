@@ -136,7 +136,9 @@ test("MCP modern stateless server discovery responds", async () => {
   const response = await worker.fetch(new Request("https://aureon.test/mcp", { method: "POST", headers: { "content-type": "application/json", "x-api-key": env.AUREON_API_TOKEN, "mcp-protocol-version": "2026-07-28", "mcp-method": "server/discover" }, body: JSON.stringify({ jsonrpc: "2.0", id: 3, method: "server/discover", params: { _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {} } } }) }), env);
   const body = await response.json();
   assert.equal(response.status, 200);
-  assert.ok(body.result.protocolVersions.includes("2026-07-28"));
+  assert.ok(body.result.supportedVersions.includes("2026-07-28"));
+  assert.equal(body.result.resultType, "complete");
+  assert.equal(body.result.cacheScope, "private");
 });
 
 
@@ -165,4 +167,69 @@ test("MCP tools/call can reach the internal health route", async () => {
   assert.equal(response.status, 200);
   assert.equal(body.result.isError, false);
   assert.match(body.result.content[0].text, /public-read-only/);
+});
+
+
+test("MCP current stateless tools/list requires per-request headers and metadata", async () => {
+  const response = await worker.fetch(new Request("https://aureon.test/mcp", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-api-key": env.AUREON_API_TOKEN,
+      "mcp-protocol-version": "2026-07-28",
+      "mcp-method": "tools/list"
+    },
+    body: JSON.stringify({
+      jsonrpc: "2.0", id: 10, method: "tools/list",
+      params: { _meta: {
+        "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+        "io.modelcontextprotocol/clientCapabilities": {},
+        "io.modelcontextprotocol/clientInfo": { name: "test-client", version: "1.0.0" }
+      } }
+    })
+  }), env);
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.result.resultType, "complete");
+  assert.equal(body.result.cacheScope, "public");
+  assert.ok(body.result.tools.some((tool) => tool.name === "aureon_rank_usdt_perpetuals"));
+});
+
+test("MCP current stateless tools/call validates the mirrored name and method headers", async () => {
+  const response = await worker.fetch(new Request("https://aureon.test/mcp", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-api-key": env.AUREON_API_TOKEN,
+      "mcp-protocol-version": "2026-07-28",
+      "mcp-method": "tools/call",
+      "mcp-name": "aureon_check_health"
+    },
+    body: JSON.stringify({
+      jsonrpc: "2.0", id: 11, method: "tools/call",
+      params: {
+        name: "aureon_check_health", arguments: {},
+        _meta: {
+          "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+          "io.modelcontextprotocol/clientCapabilities": {},
+          "io.modelcontextprotocol/clientInfo": { name: "test-client", version: "1.0.0" }
+        }
+      }
+    })
+  }), env);
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.result.isError, false);
+  assert.equal(body.result.resultType, "complete");
+});
+
+test("MCP current stateless requests reject missing required headers", async () => {
+  const response = await worker.fetch(new Request("https://aureon.test/mcp", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-api-key": env.AUREON_API_TOKEN, "mcp-protocol-version": "2026-07-28" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 12, method: "tools/list", params: { _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {} } } })
+  }), env);
+  assert.equal(response.status, 400);
+  const body = await response.json();
+  assert.equal(body.error.code, -32020);
 });

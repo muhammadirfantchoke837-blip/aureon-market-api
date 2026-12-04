@@ -19,7 +19,7 @@ GET /health is public. All /v1/* and POST /mcp require Authorization: Bearer <AU
 | POST | /v1/paper/positions/manage | HTTP 501; manager disabled |
 
 ## Remote MCP
-POST /mcp. Stateless JSON-RPC Streamable HTTP. Legacy protocol initialization versions 2025-03-26, 2025-06-18 and 2025-11-25 are accepted. server/discover and 2026-07-28 stateless metadata are also recognized. Authentication uses Authorization Bearer or x-api-key. Tools include health, top-ten liquidity shortlist, market detail/batch, heatmap status, paper account/positions and journal-only decision logging. No live exchange trading tool exists.
+POST /mcp. Supports current stateless MCP 2026-07-28 (server/discover, per-request _meta, MCP-Protocol-Version, Mcp-Method, Mcp-Name and cache hints) and legacy initialize clients on 2025-03-26, 2025-06-18 and 2025-11-25. Authentication uses Authorization Bearer or x-api-key. Tools include health, top-ten liquidity shortlist, market detail/batch, heatmap status, paper account/positions and journal-only decision logging. No live exchange trading tool exists.
 
 ## Normalized market detail
 - ticker: last/mark/index/bid/ask, 24h quote/base volume, 24h change ratio, funding/next funding where available.

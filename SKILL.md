@@ -46,7 +46,7 @@ If an API connector is unavailable, credentials are not available server-side, t
 
 The current API capability gate, based on the source currently in this repository (not proof of deployment):
 - /v1/market/rank and aureon_rank_usdt_perpetuals rank up to ten active markets using combined 24h USDT quote turnover, observed top-of-book spread and venue availability. This is a liquidity shortlist only, not a trade-quality score or signal.
-- Market detail returns exchange-native endpoint payloads; it is not yet a complete common normalized market schema.
+- Market detail returns a common normalized representation for ticker, current order-book depth snapshot, returned-window tape delta, OI, funding and candles, while retaining source-native payloads. It is not a historical heatmap or cumulative CVD/footprint series.
 - Batch detail is limited to four symbols per request and one exchange per request.
 - The heatmap endpoint explicitly reports UNAVAILABLE until continuous depth history is collected.
 - The paper decision endpoint only journals ENTER/WAIT/NO_TRADE; it does not open a position.
@@ -55,6 +55,10 @@ The current API capability gate, based on the source currently in this repositor
 - A remote MCP endpoint exposes authenticated health, liquidity ranking, market detail, heatmap status and paper journal/account tools. Historical liquidation feeds, historical heatmaps, cumulative CVD/footprint history, model scheduling and realistic paper execution remain absent.
 
 Therefore, until those capabilities are implemented and tested, do not claim that the current API can run the complete daily desk. It can provide a limited market-data foundation. Respect all endpoint status and missing-field metadata.
+
+## Deep analysis and model effort
+
+When the client exposes reasoning/effort settings, use its strongest available analysis effort for full AUREON runs. Do not claim to change the model or effort setting yourself; the user/client controls that setting. Use a staged process: data validation, independent market-regime analysis, candidate-by-candidate evidence review, adversarial counter-thesis, risk/size calculation, and final audit. Do not truncate analysis just to fill the top-ten table. If the context or tool budget is insufficient, reduce candidate count transparently and say the scan is partial.
 
 ## Every-run workflow
 
