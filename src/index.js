@@ -71,13 +71,22 @@ async function handle(request, env) {
   ]);
   if (method === "GET" && publicRoutes.has(url.pathname)) {
     if (!env.AUREON_API_TOKEN || env.AUREON_API_TOKEN.length < 32) return json(errorEnvelope("SERVER_NOT_CONFIGURED", "AUREON API token is not configured."), 503);
+    const cacheTtl = url.pathname.endsWith("/rank") || url.pathname.endsWith("/detail") || url.pathname.endsWith("/batch-detail") ? 5 : 30;
+    const cacheKey = new Request(url.toString(), { method: "GET" });
+    const cache = typeof caches !== "undefined" ? caches.default : null;
+    if (cache) {
+      const cached = await cache.match(cacheKey);
+      if (cached) return cached;
+    }
     const targetPath = publicRoutes.get(url.pathname) + url.search;
     const innerRequest = new Request("https://aureon.internal" + targetPath, { headers: { authorization: "Bearer " + env.AUREON_API_TOKEN } });
     const response = await handle(innerRequest, env);
     const headers = new Headers(response.headers);
     headers.set("access-control-allow-origin", "*");
-    headers.set("cache-control", url.pathname.endsWith("/rank") || url.pathname.endsWith("/detail") || url.pathname.endsWith("/batch-detail") ? "public, max-age=5" : "public, max-age=30");
-    return new Response(response.body, { status: response.status, headers });
+    headers.set("cache-control", "public, max-age=" + cacheTtl);
+    const output = new Response(response.body, { status: response.status, headers });
+    if (cache && response.ok) await cache.put(cacheKey, output.clone());
+    return output;
   }
   if (url.pathname === "/mcp") {
     if (!(await authOk(request, env))) return json(errorEnvelope("UNAUTHORIZED", "A valid AUREON application token is required."), 401);

@@ -138,3 +138,18 @@ test("MCP modern stateless server discovery responds", async () => {
   assert.equal(response.status, 200);
   assert.ok(body.result.protocolVersions.includes("2026-07-28"));
 });
+
+
+test("public heatmap status route is unauthenticated, read-only and CORS accessible", async () => {
+  const response = await worker.fetch(new Request("https://aureon.test/public/v1/liquidity/heatmap-status", { headers: { origin: "https://random-site.example" } }), env);
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.data.status, "UNAVAILABLE");
+  assert.equal(response.headers.get("access-control-allow-origin"), "*");
+  assert.match(response.headers.get("cache-control"), /public/);
+});
+
+test("public data surface does not expose paper account or mutation routes", async () => {
+  const response = await worker.fetch(new Request("https://aureon.test/public/v1/paper/account"), env);
+  assert.equal(response.status, 404);
+});
