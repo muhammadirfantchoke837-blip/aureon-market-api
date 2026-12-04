@@ -41,12 +41,9 @@ Worker: aureon-market-api. D1: aureon-paper-db. wrangler.jsonc intentionally con
 Follow docs/CLOUDFLARE_DEPLOYMENT.md. Create the separate D1, create the Worker, add three GitHub Actions secrets and run the manual-only workflow. It never enables Cron or paper execution.
 
 
-## Daily scheduling
-For Claude Cowork paid plans, use docs/COWORK_SCHEDULE_TASK_PROMPT.md and schedule daily at 08:00 Asia/Karachi after connecting MCP. ChatGPT Free uses docs/SCHEDULE_TASK_PROMPT.md and public market-data fallback with flexible daily windows only.
-
-
-## Daily scheduling
-Claude Cowork paid scheduled tasks can use connected Skills and connectors. Upload the Skill, connect the public AUREON MCP server, and use `docs/COWORK_SCHEDULE_TASK_PROMPT.md` in a daily task. ChatGPT Free uses `docs/SCHEDULE_TASK_PROMPT.md` and public market-data browsing only.
-
-
 **Public connector limitation:** current equity, open positions and journal are private and not available from the default public MCP connector. Reports use 100 USDT initial reference equity and label account state NOT CONNECTED. No simulator or five-minute monitor is active.
+
+## Daily scheduling
+For paid Claude Cowork plans, use docs/COWORK_SCHEDULE_TASK_PROMPT.md and schedule daily at 08:00 Asia/Karachi after connecting the public AUREON MCP server. ChatGPT Free uses docs/SCHEDULE_TASK_PROMPT.md and public market-data browsing only.
+
+**Public connector limitation:** current equity, open positions and journal are private and are not available from the default public MCP connector. Reports use 100 USDT initial reference capital and label account state NOT CONNECTED. The simulator and five-minute monitor are not active.

@@ -50,8 +50,8 @@ No Cron is enabled and paper order simulation remains disabled.
 ## 7. Connect an assistant
 MCP URL: https://aureon-market-api.<your-workers-subdomain>.workers.dev/mcp
 
-Claude: add a custom remote connector and set request header x-api-key to the AUREON token in Claude's secure connector configuration.
+Claude: add a custom remote connector using the workers.dev /mcp URL. No connector token is required for the public market-data tool set. It cannot read or write the private paper journal.
 
-Eligible ChatGPT Business / Enterprise / Edu workspaces: add the remote MCP server and configure bearer authentication. ChatGPT Free uses public read-only market-data routes through web browsing; that fallback cannot access the paper account or journal.
+Eligible ChatGPT Business / Enterprise / Edu workspaces: add the remote MCP server on ChatGPT web; no connector token is required for public market-data tools. ChatGPT Free uses the public read-only market-data routes through web browsing. All public connector modes omit private paper-account/journal access.
 
-Keep the token private. Never place it in the Skill or normal chat.
+The AUREON application token is only used internally by the Worker to call protected REST routes and is stored as a Cloudflare Worker secret. Do not place it in the Skill, public MCP connector, source code or normal chat.
