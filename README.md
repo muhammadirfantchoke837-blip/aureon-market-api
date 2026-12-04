@@ -1,41 +1,38 @@
 # AUREON Market API
 
-A standalone, paper-only Cloudflare Worker for read-only Bybit and Binance USDT perpetual market data, with a single $100 USDT paper portfolio planned behind explicit safety gates.
+A standalone, paper-only Cloudflare Worker for read-only Bybit and Binance USDT perpetual market data, with a single 100 USDT paper portfolio behind explicit release gates.
 
-## Safety status
+## Safety
+- Exchange access is public market-data GET only. No exchange API keys or signed requests.
+- No live order placement, amendment, cancellation, transfers, withdrawals, or leverage-setting endpoints.
+- One 100 USDT paper portfolio only.
+- Paper execution, Cron schedules and deployment remain disabled until separately reviewed and validated.
+- Never commit API tokens, Cloudflare secrets, .dev.vars, .env, private account data or private trading journals.
+- Repository is public so the portable analyst Skill and generic source can be reused. Keep all secrets outside GitHub.
 
-- Exchange integration is public market-data GET only. No exchange API keys or signed requests are used.
-- No live order placement, account trading, transfers, withdrawals, or leverage-setting endpoints exist.
-- One $100 USDT paper portfolio is the only portfolio.
-- Paper execution, Cron schedules, and production deployment remain disabled until their separate validation gates pass.
-- Liquidity heatmaps are reported unavailable until continuous order-book collection exists.
-- Never commit API tokens, Cloudflare secrets, `.dev.vars`, or account credentials.
-
-## Repository
-
-This repository is currently public. It contains source and reusable documentation only; it must never contain credentials, private market/account data, or production secrets. The analyst playbook is portable and may be used with ChatGPT or Claude, but live API access still requires an approved secure connection.
-
-## Foundation files
-
-- `src/` — Worker routing, exchange adapters, input validation.
-- `migrations/` — isolated AUREON D1 schema; not applied to any database yet.
-- `tests/` — unit and safety tests.
-- `SKILL.md` — portable AUREON analyst playbook.
-- `docs/` — architecture, API contract, report format, security model and test plan.
-- `.github/workflows/ci.yml` — syntax and test validation only; it does not deploy.
+## Main files
+- SKILL.md — portable AUREON analyst playbook.
+- references/ — API capability matrix, risk policy, report template and usage/scheduling guidance.
+- src/ — Cloudflare Worker routing, Bybit/Binance read-only adapters, validation.
+- migrations/ — AUREON-only D1 schema.
+- tests/ — unit and safety tests.
+- docs/ — architecture, security model, API contract, release test plan and implementation status.
+- .github/workflows/ci.yml — syntax and tests only; no deployment.
 
 ## Local checks
-
 Requirements: Node.js 22+.
+Run:
+- npm install
+- npm run typecheck
+- npm test
+- npm run validate:skill
 
-```bash
-npm install
-npm run typecheck
-npm test
-```
+## How to use the Skill
+Read references/USAGE_AND_SCHEDULES.md. Use RUN AUREON to request a current analysis. The Skill is a playbook, not a scheduler, API connector or exchange client. Live data requires a supported server-side AUREON connector or a verified fresh data packet.
 
-## Cloudflare status
+## Current implementation status
+See docs/IMPLEMENTATION_STATUS.md. The current foundation does not yet perform a true full-market top-ten scan, normalize all market detail payloads, produce historical heatmaps, run paper fills, monitor positions, or schedule AI analysis. It must say WAIT / DATA CONNECTION NOT READY where appropriate.
 
-No AUREON Worker or D1 database has been created or deployed by this repository bootstrap. `wrangler.jsonc` intentionally contains a database-ID placeholder. Replace it only after creating the separate `aureon-paper-db` database. Keep Cron triggers empty during initial validation.
+## Cloudflare
+Worker: aureon-market-api. D1: aureon-paper-db. wrangler.jsonc intentionally contains a placeholder database ID. Replace it only after creating the separate AUREON D1 database. Keep Cron empty. Never point AUREON at EdgeDesk's Worker or D1.
 
-See `docs/ARCHITECTURE.md`, `docs/SECURITY_MODEL.md`, and `docs/TEST_PLAN.md` before deployment.

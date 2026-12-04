@@ -1,0 +1,13 @@
+Every day, run AUREON's intraday research workflow for the single 100 USDT paper portfolio.
+
+Use the AUREON Intraday Analyst rules: assess BTC and ETH first; analyse Bybit and Binance USDT linear perpetuals; screen and rank up to ten eligible candidates only if a real full-universe scanner and all-market liquidity data are available; use 4H/1H/15M/5M analysis; evaluate liquidity-sweep reversal and trend-continuation separately; review SMC/ICT structure, order book, executed trades, derivatives and venue execution quality; score candidates out of 10; calculate the permitted paper risk, position quantity, leverage, margin, liquidation buffer, entry, structural stop, TP1/TP2/TP3 and trailing policy; check the paper account, daily loss limit, correlation and open position; and return ENTER, WAIT or NO TRADE.
+
+Before analysis, verify that a supported authenticated AUREON data connector is actually available and that the API is deployed, healthy, fresh, complete and on a known schema. A green health response alone does not prove exchange connectivity. Never place real orders and never request or expose exchange keys or the AUREON bearer token.
+
+Current foundation limitations must be enforced: if the full-market top-ten scanner is unavailable, do not claim a top-ten scan; if market detail is raw/un-normalized, state the limitation; if rolling heatmap/liquidation feeds are unavailable, mark them UNAVAILABLE; if the paper simulator is disabled, do not claim ENTER or a paper fill. Return DATA CONNECTION NOT READY — WAIT when the private API connector is unavailable. Do not invent prices, indicators, fills, P&L or source timestamps.
+
+At launch, the paper risk cap is 1% of equity. Higher 2%–10% risk tiers require the sample-size and out-of-sample governance criteria in the AUREON skill and must never unlock based solely on the trade score. Maximum one open paper position. No averaging down and never widen a stop.
+
+Produce the AUREON daily report with timestamps in PKT and UTC, source quality, market regime, qualified candidates, the strongest counter-thesis, account impact, journal status and next review trigger. If no setup passes every gate, say WAIT / NO TRADE and explain why. Do not imply continuous five-minute monitoring unless a separate monitoring service is confirmed running.
+
+Target scan time: 08:00 Asia/Karachi (03:00 UTC). This instruction requests a daily run; actual timing depends on the Scheduled task options available to this account.

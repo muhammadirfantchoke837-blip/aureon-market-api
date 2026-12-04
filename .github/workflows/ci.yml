@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: aureon-ci-${{ github.ref }}
+  group: aureon-ci-\${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -32,6 +32,9 @@ jobs:
 
       - name: Run unit and safety tests
         run: npm test
+
+      - name: Validate portable analyst skill
+        run: npm run validate:skill
 
       - name: Verify no deployment workflow is present
         run: |

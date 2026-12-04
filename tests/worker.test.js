@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import worker from "../src/index.js";
 
 const env = { AUREON_API_TOKEN: "x".repeat(40), ALLOWED_ORIGIN: "https://chat.openai.com" };
-const request = (path, { method = "GET", token = null, origin = null, body = null } = {}) => new Request(`https://aureon.test${path}`, {
+const request = (path, { method = "GET", token = null, origin = null, body = null } = {}) => new Request("https://aureon.test" + path, {
   method,
-  headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...(origin ? { origin } : {}), ...(body ? { "content-type": "application/json" } : {}) },
+  headers: { ...(token ? { authorization: "Bearer " + token } : {}), ...(origin ? { origin } : {}), ...(body ? { "content-type": "application/json" } : {}) },
   ...(body ? { body: JSON.stringify(body) } : {})
 });
 
@@ -55,4 +55,30 @@ test("missing allowed origin fails closed for browser requests", async () => {
 test("unknown endpoints do not fall through to exchange APIs", async () => {
   const response = await worker.fetch(request("/v1/exchange/order/create", { method: "POST", token: env.AUREON_API_TOKEN, body: { symbol: "BTCUSDT" } }), env);
   assert.equal(response.status, 404);
+});
+
+
+test("rejected cross-origin POST is blocked before any D1 mutation", async () => {
+  let prepared = false;
+  const db = {
+    prepare() {
+      prepared = true;
+      return { bind() { return { async run() { return { success: true }; } }; } };
+    }
+  };
+  const response = await worker.fetch(
+    request("/v1/paper/decisions", { method: "POST", token: env.AUREON_API_TOKEN, origin: "https://evil.example", body: { decision: "WAIT", summary: "test" } }),
+    { ...env, DB: db }
+  );
+  assert.equal(response.status, 403);
+  assert.equal(prepared, false);
+});
+
+test("allowed origin receives CORS preflight headers", async () => {
+  const response = await worker.fetch(
+    new Request("https://aureon.test/v1/paper/decisions", { method: "OPTIONS", headers: { origin: env.ALLOWED_ORIGIN } }),
+    env
+  );
+  assert.equal(response.status, 204);
+  assert.equal(response.headers.get("access-control-allow-origin"), env.ALLOWED_ORIGIN);
 });

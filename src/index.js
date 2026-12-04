@@ -1,5 +1,5 @@
 import { getUniverse, getBybitMarketDetail, getBinanceMarketDetail, safeError } from "./exchanges.js";
-import { ALLOWED_EXCHANGES, ALLOWED_INTERVALS, asPositiveInteger, envelope, errorEnvelope, isValidSymbol, parseCsv } from "./validation.js";
+import { ALLOWED_EXCHANGES, ALLOWED_INTERVALS, envelope, errorEnvelope, isValidSymbol, parseCsv } from "./validation.js";
 
 const MAX_BODY_BYTES = 32_768;
 const API_PREFIX = "/v1";
@@ -13,15 +13,14 @@ function json(data, status = 200, headers = {}) {
 
 function corsHeaders(request, env) {
   const origin = request.headers.get("origin");
-  const allowed = env.ALLOWED_ORIGIN;
-  if (!origin || !allowed || allowed === "*") return {};
-  return origin === allowed ? {
+  if (!origin || !env.ALLOWED_ORIGIN || origin !== env.ALLOWED_ORIGIN) return {};
+  return {
     "access-control-allow-origin": origin,
     "access-control-allow-methods": "GET,POST,OPTIONS",
     "access-control-allow-headers": "Authorization,Content-Type,Idempotency-Key",
     "access-control-max-age": "600",
     "vary": "Origin"
-  } : {};
+  };
 }
 
 async function authOk(request, env) {
@@ -116,12 +115,16 @@ async function handle(request, env) {
 
 export default {
   async fetch(request, env) {
+    const origin = request.headers.get("origin");
+    // Reject disallowed browser origins before request handling so a rejected POST cannot mutate D1.
+    if (origin && (!env.ALLOWED_ORIGIN || origin !== env.ALLOWED_ORIGIN)) {
+      return json(errorEnvelope("ORIGIN_NOT_ALLOWED", "Origin is not allowed."), 403);
+    }
     const headers = corsHeaders(request, env);
     try {
       const response = await handle(request, env);
       const merged = new Headers(response.headers);
       for (const [key, value] of Object.entries(headers)) merged.set(key, value);
-      if (request.headers.get("origin") && (!env.ALLOWED_ORIGIN || request.headers.get("origin") !== env.ALLOWED_ORIGIN)) return json(errorEnvelope("ORIGIN_NOT_ALLOWED", "Origin is not allowed."), 403);
       return new Response(response.body, { status: response.status, headers: merged });
     } catch (error) {
       const message = String(error?.message ?? "internal error");
