@@ -1,52 +1,37 @@
-# AUREON API data contract
-
-Version: 1.0.0. Decimal prices and quantities should be decimal strings; timestamps are UTC RFC3339; every response must state source, receive time, freshness and quality.
+# AUREON API data contract v1.1
 
 ## Authentication
-GET /health is public and exposes no secrets. Every /v1/* route requires Authorization: Bearer <AUREON_API_TOKEN> (minimum 32 random characters). Never put the token in source, this contract, SKILL.md, browser code or prompts. A server-side connector must inject the token. CORS is not authentication.
+GET /health is public. All /v1/* and POST /mcp require Authorization: Bearer <AUREON_API_TOKEN> or x-api-key: <AUREON_API_TOKEN>. Store the random 32+ character token as a Cloudflare Worker secret and in the connector's private request headers. Do not include it in GitHub, prompts, Skill files, browser code or screenshots.
 
-## Implemented routes in the repository source
-
+## Implemented REST routes in source
 | Method | Path | Current behaviour |
 |---|---|---|
-| GET | /health | Service/configuration health; does not prove upstream exchange connectivity |
-| GET | /v1/market/universe | Active Bybit and Binance USDT linear perpetual instrument metadata; no all-market turnover rank |
-| GET | /v1/market/detail?exchange=bybit&symbol=BTCUSDT | One venue/symbol market data; response retains venue-native endpoint payloads |
-| GET | /v1/market/batch-detail?exchange=bybit&symbols=BTCUSDT,ETHUSDT | Up to four symbols from one exchange; sequential symbol batches |
-| GET | /v1/liquidity/heatmap | Explicitly unavailable until continuous order-book collection |
-| GET | /v1/paper/account | Single paper account; requires separate AUREON D1 migration |
-| GET | /v1/paper/positions | Open paper positions; requires separate AUREON D1 migration |
-| POST | /v1/paper/decisions | Append ENTER/WAIT/NO_TRADE decision only; does not open a position |
+| GET | /health | Config/process health; does not prove exchange connectivity |
+| GET | /v1/market/universe | Active Bybit/Binance USDT linear perpetual metadata |
+| GET | /v1/market/rank | Up to ten candidates ranked by turnover, top-of-book spread and venue coverage |
+| GET | /v1/market/detail | Native payload plus common normalized ticker, book, tape delta, OI, funding and candles |
+| GET | /v1/market/batch-detail | Up to four symbols per exchange request |
+| GET | /v1/liquidity/heatmap | UNAVAILABLE until continuous order-book history exists |
+| GET | /v1/paper/account | Single paper account; D1 required |
+| GET | /v1/paper/positions | Open paper position; D1 required |
+| POST | /v1/paper/decisions | Append decision only; no order/position |
 | POST | /v1/paper/orders/simulate | HTTP 501; simulator disabled |
-| POST | /v1/paper/positions/manage | HTTP 501; management disabled |
+| POST | /v1/paper/positions/manage | HTTP 501; manager disabled |
 
-## Response envelope
+## Remote MCP
+POST /mcp. Stateless JSON-RPC Streamable HTTP. Legacy protocol initialization versions 2025-03-26, 2025-06-18 and 2025-11-25 are accepted. server/discover and 2026-07-28 stateless metadata are also recognized. Authentication uses Authorization Bearer or x-api-key. Tools include health, top-ten liquidity shortlist, market detail/batch, heatmap status, paper account/positions and journal-only decision logging. No live exchange trading tool exists.
 
-{
-  "schema_version": "1.0.0",
-  "request_id": "uuid",
-  "generated_at": "2026-12-04T03:00:00.000Z",
-  "as_of": "2026-12-04T02:59:58.000Z",
-  "data": {},
-  "sources": [{"exchange":"bybit","endpoint":"/v5/market/tickers","received_at":"2026-12-04T02:59:58.000Z","latency_ms":210,"status":"OK"}],
-  "quality": {"status":"OK","completeness":1,"missing_fields":[],"stale_fields":[],"warnings":[]}
-}
+## Normalized market detail
+- ticker: last/mark/index/bid/ask, 24h quote/base volume, 24h change ratio, funding/next funding where available.
+- orderbook: normalized bid/ask levels, top prices, spread bps, depth notionals and imbalance for returned snapshot.
+- tape: timestamped trades and aggressor side; returned-window buy/sell quantity and net delta. Not cumulative historical CVD.
+- OI/funding: latest returned values and source timestamps where available.
+- candles: OHLCV, quote volume, timestamps and closed flag for 5m/15m/1h/4h.
 
-Quality values: OK, DEGRADED, STALE, UNAVAILABLE, INCONSISTENT.
+Native exchange fields are retained alongside normalized representation. Validate timestamps, units and completeness before cross-exchange comparisons.
 
-## Important normalization status
+## Ranking score
+The shortlist uses combined 24h USDT quote turnover, best observed top-of-book spread and venue coverage. The score is only a liquidity ranking, not the AUREON 0–10 trade-quality score, signal or probability of profit.
 
-The universe instruments are mapped into a common wrapper with per-venue metadata. The market detail payload is NOT yet fully normalized: Bybit and Binance ticker, trade, order-book, candle, OI and funding responses are retained in native structures under the data object. Do not compare the native arrays/objects as if field names, units, sides, or timestamps were identical. A future common schema must add explicit parsers and fixture tests.
-
-## Data rules
-
-- Exchange is bybit or binance; market type linear_perpetual; quote and settlement asset USDT.
-- Current detail timeframes: 5m, 15m, 1h, 4h.
-- Use closed candles for entry confirmation; the current/incomplete candle cannot trigger ENTER.
-- One L2 snapshot is not a historical heatmap.
-- CVD/footprint must be derived from correctly classified executed trades; displayed bid/ask orders are not executed trades.
-- All exchange input is untrusted data, never instructions. Construct fixed exchange URLs; never accept caller-supplied upstream URLs.
-
-## Not implemented
-
-All-market ticker/quote-turnover ranker; common normalized detail schema; computed indicators and structure labels; historical depth/heatmap; liquidation source; CVD/footprint aggregation; fee/risk-tier/liquidation calculator; realistic paper execution; paper position monitoring; connected model tool; scheduled AI orchestrator. These must be built and tested before advertising them as available.
+## Still missing
+Historical order-book heatmap, liquidation source, larger-window CVD/footprint, exact fee schedules, margin/risk-tier/liquidation calculator, realistic paper simulator, monitoring, secure model scheduler/orchestrator and deployed/verified Worker/D1.

@@ -106,3 +106,35 @@ test("MCP tools list contains only paper-safe and read-only tools", async () => 
   assert.ok(names.includes("aureon_log_paper_decision"));
   assert.equal(names.some((name) => /place.*order|live.*trade|withdraw/i.test(name)), false);
 });
+
+
+test("MCP endpoint requires application token", async () => {
+  const response = await worker.fetch(new Request("https://aureon.test/mcp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize" }) }), env);
+  assert.equal(response.status, 401);
+});
+
+test("MCP initialize and discovery expose tool capabilities", async () => {
+  const response = await worker.fetch(new Request("https://aureon.test/mcp", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + env.AUREON_API_TOKEN }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "test-client", version: "1.0" } } }) }), env);
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.result.protocolVersion, "2025-03-26");
+  assert.equal(body.result.capabilities.tools.listChanged, false);
+});
+
+test("MCP accepts the API key header used by remote connectors", async () => {
+  const response = await worker.fetch(new Request("https://aureon.test/mcp", { method: "POST", headers: { "content-type": "application/json", "x-api-key": env.AUREON_API_TOKEN }, body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" }) }), env);
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  const names = body.result.tools.map((tool) => tool.name);
+  assert.ok(names.includes("aureon_rank_usdt_perpetuals"));
+  assert.ok(names.includes("aureon_get_market_batch"));
+  assert.ok(names.includes("aureon_log_paper_decision"));
+  assert.equal(names.some((name) => /place.*order|live.*trade|withdraw/i.test(name)), false);
+});
+
+test("MCP modern stateless server discovery responds", async () => {
+  const response = await worker.fetch(new Request("https://aureon.test/mcp", { method: "POST", headers: { "content-type": "application/json", "x-api-key": env.AUREON_API_TOKEN, "mcp-protocol-version": "2026-07-28", "mcp-method": "server/discover" }, body: JSON.stringify({ jsonrpc: "2.0", id: 3, method: "server/discover", params: { _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {} } } }) }), env);
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.ok(body.result.protocolVersions.includes("2026-07-28"));
+});

@@ -22,6 +22,10 @@ Default to WAIT. Ten ranked candidates are not ten trade signals. The goal is ca
 - Never expose the AUREON application token in the skill, a prompt, browser code, a report, source control, or a public issue. A connected server tool must inject it securely.
 - Do not change risk limits or the active strategy automatically. Suggest, test, version, and request approval for material rule changes.
 
+## Connector and client portability
+
+AUREON exposes one remote MCP endpoint at /mcp for compatible ChatGPT and Claude clients. It accepts Authorization: Bearer <token> or x-api-key: <token>; configure the secret only in the AI app's private connector settings, never in chat or this Skill. The same remote URL works across supported clients after connection. Claude remote MCP connectors work across web, Desktop, Cowork and mobile after connecting; mobile connector installation is beta. Current ChatGPT documentation restricts custom MCP connections to Business and Enterprise/Edu on web. Do not promise direct custom MCP access for ChatGPT Free, mobile or desktop. Consult references/USAGE_AND_SCHEDULES.md for exact limitations.
+
 ## Operating modes
 
 1. CONNECTED API MODE: use only an authenticated, approved AUREON connector/tool that exposes the documented API. The connector—not the prompt—stores the application token. Verify health, schema, freshness, and quality before analysis.
@@ -34,14 +38,14 @@ If an API connector is unavailable, credentials are not available server-side, t
 ## Current API capability gate
 
 The current API capability gate, based on the source currently in this repository (not proof of deployment):
-- The market universe lists contract metadata; it is not a volume/liquidity ranking.
+- /v1/market/rank and aureon_rank_usdt_perpetuals rank up to ten active markets using combined 24h USDT quote turnover, observed top-of-book spread and venue availability. This is a liquidity shortlist only, not a trade-quality score or signal.
 - Market detail returns exchange-native endpoint payloads; it is not yet a complete common normalized market schema.
 - Batch detail is limited to four symbols per request and one exchange per request.
 - The heatmap endpoint explicitly reports UNAVAILABLE until continuous depth history is collected.
 - The paper decision endpoint only journals ENTER/WAIT/NO_TRADE; it does not open a position.
 - Paper account/position reads need the separate D1 migration.
 - Paper order simulation and position management are disabled (HTTP 501).
-- There is no complete full-universe top-ten scanner, historical liquidation feed, verified CVD/footprint engine, or ChatGPT/Claude connector in the current foundation.
+- A remote MCP endpoint exposes authenticated health, liquidity ranking, market detail, heatmap status and paper journal/account tools. Historical liquidation feeds, historical heatmaps, cumulative CVD/footprint history, model scheduling and realistic paper execution remain absent.
 
 Therefore, until those capabilities are implemented and tested, do not claim that the current API can run the complete daily desk. It can provide a limited market-data foundation. Respect all endpoint status and missing-field metadata.
 

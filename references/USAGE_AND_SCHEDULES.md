@@ -1,72 +1,70 @@
-# AUREON — simple operating guide
+# AUREON setup and cross-platform usage
 
-## What the parts do
+## What you connect
+AUREON has two parts:
+1. SKILL.md: the analyst playbook. Upload/reuse it in compatible ChatGPT and Claude accounts.
+2. AUREON remote MCP connector: tools that fetch live Bybit/Binance public market data and read/write the paper decision journal.
 
-1. SKILL.md is the analyst's playbook. It tells ChatGPT or Claude how to analyse and what safety rules to follow.
-2. AUREON Market API is the data provider. It retrieves Bybit and Binance public market data.
-3. The paper database stores the one 100 USDT paper account, decisions, simulated orders, fills and results.
-4. The scheduler starts a run at a chosen time. It does not make the skill or data connector appear automatically.
-5. ChatGPT or Claude is the analyst. It must have an approved connected tool or a fresh data packet.
+After deployment the endpoint is:
+https://aureon-market-api.<your-workers-subdomain>.workers.dev/mcp
 
-## Manual start
+It accepts Authorization: Bearer <AUREON_API_TOKEN> or x-api-key: <AUREON_API_TOKEN>. The same random app token is stored as a Cloudflare Worker secret and in the AI connector's private request-header settings. Never put it in SKILL.md, prompts, GitHub, browser code, screenshots or a normal chat.
 
-1. Open a new chat in ChatGPT or Claude.
-2. Upload/enable the AUREON Skill, or attach SKILL.md as instructions if native Skills are not available.
-3. Ensure the AUREON data connector exists and is authenticated server-side. Do not paste the API token into chat.
-4. Type: RUN AUREON.
-5. The analyst checks health/data quality, assesses BTC/ETH, screens candidates, scores setups, calculates risk and reports ENTER/WAIT/NO TRADE.
-6. Review the report. When the simulator is not enabled, the report cannot claim a paper fill.
+## Claude web, desktop and mobile
+Remote MCP custom connectors are available on Claude Free, Pro, Max, Ultra, Team and Enterprise. They can be used across Claude web, Desktop, Cowork and mobile once connected. Mobile custom-connector installation is currently beta; web/Desktop are the primary setup route.
+Official sources:
+- https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp
+- https://support.claude.com/en/articles/11176164-use-connectors-to-extend-claude-s-capabilities
 
-Other commands:
-- CHECK AUREON DATA — connection and freshness only.
-- REVIEW AUREON — review journal and performance; no new position.
-- EXPORT AUREON REPORT — reformat the latest verified results.
+Setup:
+1. Upload the AUREON Skill ZIP and enable it in Claude Customize / Skills.
+2. Open Customize > Connectors > Add custom connector.
+3. Name it: AUREON Market Desk.
+4. Enter the deployed remote /mcp URL above.
+5. Choose No sign in if using a fixed request header.
+6. Add Request header: x-api-key. Paste the AUREON token into the secure connector setting only.
+7. Save and Connect.
+8. In a chat, enable AUREON from the + menu > Connectors and type RUN AUREON.
 
-## ChatGPT skill availability
+If the mobile app does not offer the custom connector creation flow, connect through Claude web/Desktop first. Connected remote connectors should then be available on mobile; mobile setup is still beta and app-version dependent.
 
-OpenAI's current Skills help page lists eligible Business, Enterprise, Healthcare and Edu workspaces, subject to availability and admin settings. If Skills is unavailable in your account, use the SKILL.md file in the conversation or add its instructions to a reusable Project. A Project/file attachment alone does not create an API connection.
+## ChatGPT
+Current OpenAI documentation says custom MCP server connections/full MCP support are available for ChatGPT Business and Enterprise/Edu customers on ChatGPT web. Your current Free plan is not eligible for direct custom MCP based on that documented availability. The docs do not promise custom MCP setup on ChatGPT mobile or desktop.
+Official source:
+- https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt
 
-To upload where Skills are supported: sidebar Plugins → Skills → Add → Upload from your computer. Review the upload scan and enable the Skill.
+For an eligible Business / Enterprise / Edu workspace on web:
+1. Open Plugins > + > Add custom MCP server.
+2. Name: AUREON Market Desk.
+3. Enter the deployed /mcp URL.
+4. Configure bearer-token authentication (the server also accepts x-api-key).
+5. Review the risk warning, create as plugin, and inspect discovered tools.
+6. Enable the AUREON app in a chat and type RUN AUREON.
 
-## Claude skill availability
+For ChatGPT Free, do not assume the app can connect to private MCP. The fallback is to run AUREON in Claude (which supports remote MCP connectors across clients) or export a fresh data packet/report from AUREON and attach it to ChatGPT.
 
-Anthropic currently documents custom Skills on claude.ai for Free, Pro, Max, Ultra, Team and Enterprise, provided Code execution and file creation is enabled. Go to Settings → Capabilities, enable Code execution and file creation, then Customize → Skills → + Create skill → Upload a skill and select the AUREON ZIP. Enable it in the Skills list.
+## Commands
+- RUN AUREON: full supported market scan, BTC/ETH regime, candidate analysis, risk checks and report.
+- CHECK AUREON DATA: connector, schema, source timestamp, freshness and missing-feed checks only.
+- REVIEW AUREON: paper journal and performance review only; no new position.
+- EXPORT AUREON REPORT: create a report from the latest verified data.
 
-For Claude Code, place the skill folder in the relevant personal or project skills directory as described by Anthropic. Claude API Skills need an explicit tool connection; the Skill itself is not a network client.
+## What a connected RUN should do
+1. Check API schema, both exchange feeds and data freshness.
+2. Rank up to ten eligible USDT linear perpetuals using combined quote turnover, best top-of-book spread and venue coverage.
+3. Review BTC/ETH regime first.
+4. Request normalized details for the candidate coins in bounded batches on both exchanges.
+5. Analyse closed 4H/1H/15M/5M candles, structure, liquidity, orderbook, executed tape, open interest and funding. Mark unavailable heatmap/liquidation/CVD history as unavailable.
+6. Compare Bybit and Binance execution conditions.
+7. Score setup quality out of 10, apply hard rejection gates, compute paper risk/size/leverage/margin/SL/TP1/TP2/TP3/trailing policy.
+8. Return ENTER, WAIT or NO TRADE. Journal decisions only. A journal row is not an order fill.
 
-## What each run actually does
+## Scheduling
+A Skill does not schedule itself. ChatGPT Scheduled Tasks and Claude scheduling are separate product features.
+- ChatGPT Free can create a recurring task no more than once per day, but the timing uses flexible windows, not a guaranteed exact 08:00 PKT. A task cannot be assumed to call the private AUREON MCP connector on Free.
+- Claude remote connectors provide access to tools in supported clients, but uploading a Skill does not create a recurring task.
+- Exact 08:00 PKT = 03:00 UTC. A Cloudflare Cron can collect data at this time after deployment. It does not run a consumer ChatGPT/Claude subscription.
+- Fully automatic AI analysis requires a server-side orchestrator that calls an OpenAI API or Anthropic API using a separate API key and separately billed API usage. Keep the API provider and consumer subscription distinct.
 
-A run can only analyse fields it has received. It must report source timestamps, missing feeds and confidence. The current API foundation does not yet include a full-universe ticker ranking, normalized cross-exchange detail schema, historical heatmap, complete liquidation source, connected model tool, or working paper execution engine. Until these are completed, a run is limited and must not claim to be a full AUREON trade desk.
-
-## Scheduling in ChatGPT
-
-ChatGPT Scheduled tasks are separate from Skills:
-1. Open Scheduled in the sidebar and choose New task.
-2. Give the task the prompt in SCHEDULE_TASK_PROMPT.md.
-3. Choose a daily recurrence and enable notifications.
-4. Review each run in Scheduled; pause or edit the task there.
-
-Current OpenAI help says Free accounts can have up to three active tasks, with recurring tasks no more than once daily and flexible windows such as morning/afternoon/night. Exact-time scheduling and hourly recurrence require an eligible paid plan. Scheduled tasks do not support GPTs and cannot access files uploaded or stored in a Project. Therefore, with a Free account, paste the necessary run instructions directly into the task prompt; do not assume it will read the attached skill file.
-
-Very important: a ChatGPT Scheduled task cannot call this private AUREON API unless a supported connected app/tool is configured for that task. Never paste the bearer token into the task prompt. Until the connector exists, the safe result is DATA CONNECTION NOT READY — WAIT, not a fabricated live scan.
-
-## Exact 08:00 PKT automation
-
-08:00 PKT is 03:00 UTC. A Free ChatGPT task cannot guarantee exact 08:00 timing; it uses a flexible morning window. To guarantee collection at 03:00 UTC, use a separate Cloudflare Cron after infrastructure validation. That Cron can collect market data, but it does not run your ChatGPT subscription or invoke a Skill by itself.
-
-For automatic AI analysis at 08:00, a separate orchestrator must:
-1. Trigger at 03:00 UTC.
-2. Fetch and validate market data.
-3. Call an approved OpenAI or Anthropic model API with the Skill instructions and data packet.
-4. Store the report and journal state.
-5. Notify you through an approved notification service.
-
-That model API usage is separate from a ChatGPT or Claude subscription and may incur separate charges. Keep scheduled scans disabled until the API, simulator, data budget, alerting and recovery tests pass.
-
-## Claude scheduling
-
-Uploading a Claude Skill does not create a schedule. Use a supported Claude/Cowork scheduling feature if available in your account, or an external orchestrator that calls a model API. Do not assume the skill ZIP creates recurring runs.
-
-## Security
-
-This repository is public. It contains general instructions and source code only. Never place API tokens, exchange secrets, Cloudflare secrets, private account data, or private trade logs in the Skill ZIP or public GitHub. Keep the AUREON application token in a server-side secret store. Exchange endpoints remain public GET only.
+## Current activation status
+The repository contains Worker and MCP source. No AUREON Worker, D1, token, connected AI account, scheduled model orchestrator or paper simulator is confirmed active yet. Historical heatmaps and verified liquidation data are still unavailable. Do not claim a full trade desk until deployment and all missing capabilities are implemented and tested.

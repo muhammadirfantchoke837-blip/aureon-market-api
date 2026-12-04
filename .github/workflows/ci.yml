@@ -36,6 +36,9 @@ jobs:
       - name: Validate portable analyst skill
         run: npm run validate:skill
 
+      - name: Check Worker and MCP syntax
+        run: node --check src/mcp.js
+
       - name: Package portable Skill for ChatGPT/Claude
         run: |
           mkdir -p dist/aureon-intraday-analyst
