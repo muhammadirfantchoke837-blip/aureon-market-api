@@ -163,12 +163,13 @@ async function handle(request, env) {
 export default {
   async fetch(request, env) {
     const origin = request.headers.get("origin");
+    const publicGet = request.method === "GET" && new URL(request.url).pathname.startsWith("/public/v1/");
     const originAllowlist = allowedOrigins(env);
-    // Reject disallowed browser origins before request handling so a rejected POST cannot mutate D1.
-    if (origin && !originAllowlist.includes(origin)) {
+    // Public market-data GET routes are deliberately unauthenticated and read-only.
+    // All protected routes reject unknown browser origins before any request handling.
+    if (origin && !publicGet && !originAllowlist.includes(origin)) {
       return json(errorEnvelope("ORIGIN_NOT_ALLOWED", "Origin is not allowed."), 403);
     }
-    const publicGet = request.method === "GET" && new URL(request.url).pathname.startsWith("/public/v1/");
     const headers = publicGet ? { "access-control-allow-origin": "*" } : corsHeaders(request, env);
     try {
       const response = await handle(request, env);
