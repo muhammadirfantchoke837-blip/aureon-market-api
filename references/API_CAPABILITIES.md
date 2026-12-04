@@ -6,6 +6,7 @@ This file describes repository source. It does not prove a Worker has been deplo
 - GET /health — public process/config health; does not prove live exchange reachability.
 - GET /v1/market/universe — active USDT linear perpetual instrument metadata.
 - GET /v1/market/rank — up to ten active contracts ranked by combined Bybit/Binance 24h quote turnover, observed top-of-book spread and venue availability. Liquidity shortlist only; not a signal.
+- Public GET /public/v1/market/universe, /public/v1/market/rank, /public/v1/market/detail, /public/v1/market/batch-detail, /public/v1/liquidity/heatmap-status — same public market-data responses without the application token; no account data or writes. Use this only as the ChatGPT Free/browser fallback.
 - GET /v1/market/detail — native payload plus normalized ticker, order-book snapshot, returned-window tape delta, OI, funding and candles.
 - GET /v1/market/batch-detail — up to four symbols on one exchange per request.
 - GET /v1/liquidity/heatmap — explicit UNAVAILABLE until continuous depth sampling exists.

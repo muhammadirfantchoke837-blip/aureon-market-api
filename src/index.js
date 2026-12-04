@@ -62,6 +62,23 @@ async function handle(request, env) {
   if (method === "GET" && url.pathname === "/health") {
     return json({ service: "aureon-market-api", status: "ok", api_version: env.AUREON_API_VERSION || "1.0.0", server_time: new Date().toISOString(), exchanges: ["bybit", "binance"], exchange_access: "public-read-only", paper_execution: "not-enabled-in-foundation", scheduler: "disabled", live_order_routes: false });
   }
+  const publicRoutes = new Map([
+    ["/public/v1/market/universe", "/v1/market/universe"],
+    ["/public/v1/market/rank", "/v1/market/rank"],
+    ["/public/v1/market/detail", "/v1/market/detail"],
+    ["/public/v1/market/batch-detail", "/v1/market/batch-detail"],
+    ["/public/v1/liquidity/heatmap-status", "/v1/liquidity/heatmap"]
+  ]);
+  if (method === "GET" && publicRoutes.has(url.pathname)) {
+    if (!env.AUREON_API_TOKEN || env.AUREON_API_TOKEN.length < 32) return json(errorEnvelope("SERVER_NOT_CONFIGURED", "AUREON API token is not configured."), 503);
+    const targetPath = publicRoutes.get(url.pathname) + url.search;
+    const innerRequest = new Request("https://aureon.internal" + targetPath, { headers: { authorization: "Bearer " + env.AUREON_API_TOKEN } });
+    const response = await handle(innerRequest, env);
+    const headers = new Headers(response.headers);
+    headers.set("access-control-allow-origin", "*");
+    headers.set("cache-control", url.pathname.endsWith("/rank") || url.pathname.endsWith("/detail") || url.pathname.endsWith("/batch-detail") ? "public, max-age=5" : "public, max-age=30");
+    return new Response(response.body, { status: response.status, headers });
+  }
   if (url.pathname === "/mcp") {
     if (!(await authOk(request, env))) return json(errorEnvelope("UNAUTHORIZED", "A valid AUREON application token is required."), 401);
     return handleMcp(request, env, async (path, innerMethod = "GET", payload) => {
@@ -142,7 +159,8 @@ export default {
     if (origin && !originAllowlist.includes(origin)) {
       return json(errorEnvelope("ORIGIN_NOT_ALLOWED", "Origin is not allowed."), 403);
     }
-    const headers = corsHeaders(request, env);
+    const publicGet = request.method === "GET" && new URL(request.url).pathname.startsWith("/public/v1/");
+    const headers = publicGet ? { "access-control-allow-origin": "*" } : corsHeaders(request, env);
     try {
       const response = await handle(request, env);
       const merged = new Headers(response.headers);

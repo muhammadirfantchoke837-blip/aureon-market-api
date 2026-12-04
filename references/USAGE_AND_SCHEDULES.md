@@ -43,6 +43,16 @@ For an eligible Business / Enterprise / Edu workspace on web:
 
 For ChatGPT Free, do not assume the app can connect to private MCP. The fallback is to run AUREON in Claude (which supports remote MCP connectors across clients) or export a fresh data packet/report from AUREON and attach it to ChatGPT.
 
+## ChatGPT Free browser fallback
+The deployed Worker also exposes public, read-only market data routes that require no token and cannot read/write the paper account:
+- /public/v1/market/rank?limit=10
+- /public/v1/market/universe
+- /public/v1/market/detail?exchange=bybit&symbol=BTCUSDT
+- /public/v1/market/batch-detail?exchange=bybit&symbols=BTCUSDT,ETHUSDT,SOLUSDT,BNBUSDT
+- /public/v1/liquidity/heatmap-status
+
+In ChatGPT Free, attach the Skill and ask ChatGPT to open the deployed public URLs using its web-browsing capability. This is a fallback, not a guaranteed custom MCP connector; paper-account and journal functions remain unavailable through public routes. Confirm the returned JSON's as_of and quality fields. Do not expose a public route for D1 account data or writes.
+
 ## Commands
 - RUN AUREON: full supported market scan, BTC/ETH regime, candidate analysis, risk checks and report.
 - CHECK AUREON DATA: connector, schema, source timestamp, freshness and missing-feed checks only.
