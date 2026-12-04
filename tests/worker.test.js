@@ -112,9 +112,18 @@ test("MCP tools list contains only paper-safe and read-only tools", async () => 
 });
 
 
-test("MCP endpoint requires application token", async () => {
-  const response = await worker.fetch(new Request("https://aureon.test/mcp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize" }) }), env);
-  assert.equal(response.status, 401);
+test("MCP endpoint allows unauthenticated discovery but exposes market-data tools only", async () => {
+  const response = await worker.fetch(new Request("https://aureon.test/mcp", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" })
+  }), env);
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  const names = body.result.tools.map((tool) => tool.name);
+  assert.ok(names.includes("aureon_rank_usdt_perpetuals"));
+  assert.equal(names.includes("aureon_get_paper_account"), false);
+  assert.equal(names.includes("aureon_log_paper_decision"), false);
 });
 
 test("MCP initialize and discovery expose tool capabilities", async () => {
