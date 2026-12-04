@@ -47,3 +47,6 @@ For Claude Cowork paid plans, use docs/COWORK_SCHEDULE_TASK_PROMPT.md and schedu
 
 ## Daily scheduling
 Claude Cowork paid scheduled tasks can use connected Skills and connectors. Upload the Skill, connect the public AUREON MCP server, and use `docs/COWORK_SCHEDULE_TASK_PROMPT.md` in a daily task. ChatGPT Free uses `docs/SCHEDULE_TASK_PROMPT.md` and public market-data browsing only.
+
+
+**Public connector limitation:** current equity, open positions and journal are private and not available from the default public MCP connector. Reports use 100 USDT initial reference equity and label account state NOT CONNECTED. No simulator or five-minute monitor is active.
