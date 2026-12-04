@@ -172,7 +172,7 @@ export default {
     if (origin && !publicGet && !publicMcp && !originAllowlist.includes(origin)) {
       return json(errorEnvelope("ORIGIN_NOT_ALLOWED", "Origin is not allowed."), 403);
     }
-    const headers = publicGet ? { "access-control-allow-origin": "*" } : corsHeaders(request, env);
+    const headers = (publicGet || publicMcp) ? { "access-control-allow-origin": "*", "access-control-allow-methods": "GET,POST,OPTIONS", "access-control-allow-headers": "Content-Type,MCP-Protocol-Version,Mcp-Method,Mcp-Name" } : corsHeaders(request, env);
     try {
       const response = await handle(request, env);
       const merged = new Headers(response.headers);

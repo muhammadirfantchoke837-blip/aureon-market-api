@@ -84,9 +84,13 @@ test("allowed origin receives CORS preflight headers", async () => {
 });
 
 
-test("MCP endpoint requires application token", async () => {
-  const response = await worker.fetch(new Request("https://aureon.test/mcp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize" }) }), env);
-  assert.equal(response.status, 401);
+test("MCP endpoint is publicly accessible for the market-data-only tool set", async () => {
+  const response = await worker.fetch(new Request("https://aureon.test/mcp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }) }), env);
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  const names = body.result.tools.map((tool) => tool.name);
+  assert.ok(names.includes("aureon_rank_usdt_perpetuals"));
+  assert.equal(names.includes("aureon_get_paper_account"), false);
 });
 
 test("MCP initialize negotiates a supported stateless Streamable HTTP version", async () => {
