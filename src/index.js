@@ -1,4 +1,5 @@
-import { getUniverse, getBybitMarketDetail, getBinanceMarketDetail, safeError } from "./exchanges.js";
+import { getUniverse, getRankedUniverse, getBybitMarketDetail, getBinanceMarketDetail, safeError } from "./exchanges.js";
+import { handleMcp } from "./mcp.js";
 import { ALLOWED_EXCHANGES, ALLOWED_INTERVALS, envelope, errorEnvelope, isValidSymbol, parseCsv } from "./validation.js";
 
 const MAX_BODY_BYTES = 32_768;
@@ -27,7 +28,7 @@ async function authOk(request, env) {
   const expected = env.AUREON_API_TOKEN;
   if (!expected || expected.length < 32) return false;
   const supplied = request.headers.get("authorization") || "";
-  const candidate = supplied.startsWith("Bearer ") ? supplied.slice(7) : "";
+  const candidate = supplied.startsWith("Bearer ") ? supplied.slice(7) : (request.headers.get("x-api-key") || "");
   const a = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(expected));
   const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(candidate));
   const aa = new Uint8Array(a);
@@ -57,9 +58,25 @@ async function handle(request, env) {
   if (method === "GET" && url.pathname === "/health") {
     return json({ service: "aureon-market-api", status: "ok", api_version: env.AUREON_API_VERSION || "1.0.0", server_time: new Date().toISOString(), exchanges: ["bybit", "binance"], exchange_access: "public-read-only", paper_execution: "not-enabled-in-foundation", scheduler: "disabled", live_order_routes: false });
   }
+  if (url.pathname === "/mcp") {
+    if (!(await authOk(request, env))) return json(errorEnvelope("UNAUTHORIZED", "A valid AUREON application token is required."), 401);
+    return handleMcp(request, env, async (path, innerMethod = "GET", payload) => {
+      const headers = new Headers({ authorization: "Bearer " + env.AUREON_API_TOKEN });
+      if (payload !== undefined) headers.set("content-type", "application/json");
+      const innerRequest = new Request("https://aureon.internal" + path, { method: innerMethod, headers, ...(payload === undefined ? {} : { body: JSON.stringify(payload) }) });
+      return handle(innerRequest, env);
+    });
+  }
   if (!url.pathname.startsWith(API_PREFIX + "/")) return json(errorEnvelope("NOT_FOUND", "Route not found."), 404);
   if (!["GET", "POST"].includes(method)) return json(errorEnvelope("METHOD_NOT_ALLOWED", "Method not allowed."), 405, { allow: "GET,POST,OPTIONS" });
   if (!(await authOk(request, env))) return json(errorEnvelope("UNAUTHORIZED", "A valid AUREON application token is required."), 401);
+  if (method === "GET" && url.pathname === "/v1/market/rank") {
+    const limit = Math.max(1, Math.min(10, Number(url.searchParams.get("limit") || 10)));
+    const minimum = Math.max(0, Math.min(1000000000000, Number(url.searchParams.get("min_quote_turnover") || 1000000)));
+    if (!Number.isFinite(limit) || !Number.isFinite(minimum)) return json(errorEnvelope("INVALID_QUERY", "Invalid ranking parameters."), 400);
+    const result = await getRankedUniverse(env, { limit, minQuoteTurnover: minimum });
+    return json(envelope(result.candidates, { sources: result.sources, quality: { ...result.quality, eligible_market_count: result.eligible_market_count, ranking_method: result.ranking_method, warnings: result.quality.warnings } }));
+  }
   if (method === "GET" && url.pathname === "/v1/market/universe") {
     const result = await getUniverse(env);
     return json(envelope({ instruments: result.instruments }, { sources: result.sources, quality: result.quality }));
@@ -116,8 +133,9 @@ async function handle(request, env) {
 export default {
   async fetch(request, env) {
     const origin = request.headers.get("origin");
+    const allowedOrigins = (env.ALLOWED_ORIGINS || env.ALLOWED_ORIGIN || "").split(",").map((x) => x.trim()).filter(Boolean);
     // Reject disallowed browser origins before request handling so a rejected POST cannot mutate D1.
-    if (origin && (!env.ALLOWED_ORIGIN || origin !== env.ALLOWED_ORIGIN)) {
+    if (origin && !allowedOrigins.includes(origin)) {
       return json(errorEnvelope("ORIGIN_NOT_ALLOWED", "Origin is not allowed."), 403);
     }
     const headers = corsHeaders(request, env);

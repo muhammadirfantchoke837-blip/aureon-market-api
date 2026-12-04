@@ -82,3 +82,27 @@ test("allowed origin receives CORS preflight headers", async () => {
   assert.equal(response.status, 204);
   assert.equal(response.headers.get("access-control-allow-origin"), env.ALLOWED_ORIGIN);
 });
+
+
+test("MCP endpoint requires application token", async () => {
+  const response = await worker.fetch(new Request("https://aureon.test/mcp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize" }) }), env);
+  assert.equal(response.status, 401);
+});
+
+test("MCP initialize negotiates a supported stateless Streamable HTTP version", async () => {
+  const response = await worker.fetch(new Request("https://aureon.test/mcp", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + env.AUREON_API_TOKEN }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "test-client", version: "1.0" } } }) }), env);
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.result.protocolVersion, "2025-03-26");
+  assert.equal(body.result.capabilities.tools.listChanged, false);
+});
+
+test("MCP tools list contains only paper-safe and read-only tools", async () => {
+  const response = await worker.fetch(new Request("https://aureon.test/mcp", { method: "POST", headers: { "content-type": "application/json", "x-api-key": env.AUREON_API_TOKEN }, body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" }) }), env);
+  const body = await response.json();
+  const names = body.result.tools.map((tool) => tool.name);
+  assert.ok(names.includes("aureon_rank_usdt_perpetuals"));
+  assert.ok(names.includes("aureon_get_market_batch"));
+  assert.ok(names.includes("aureon_log_paper_decision"));
+  assert.equal(names.some((name) => /place.*order|live.*trade|withdraw/i.test(name)), false);
+});

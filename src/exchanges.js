@@ -110,7 +110,7 @@ export async function getBybitMarketDetail(base, symbol, intervals, fetchImpl = 
     if (outcome.status === "fulfilled") { data[key] = outcome.value.result; sources.push({ exchange: "bybit", endpoint: outcome.value.endpoint, latency_ms: outcome.value.latency_ms, status: "OK" }); }
     else { data[key] = null; warnings.push(`${key}: ${safeError(outcome.reason)}`); }
   }
-  return { exchange: "bybit", symbol, data, received_at: new Date().toISOString(), latency_ms: Date.now() - started, sources, quality: { status: sources.length === requests.length ? "OK" : sources.length > 0 ? "DEGRADED" : "UNAVAILABLE", completeness: sources.length / requests.length, warnings } };
+  return { exchange: "bybit", symbol, data, normalized: normalizeBybitDetail(data, symbol, intervals), received_at: new Date().toISOString(), latency_ms: Date.now() - started, sources, quality: { status: sources.length === requests.length ? "OK" : sources.length > 0 ? "DEGRADED" : "UNAVAILABLE", completeness: sources.length / requests.length, warnings } };
 }
 
 export async function getBinanceMarketDetail(base, symbol, intervals, fetchImpl = fetch) {
@@ -123,9 +123,230 @@ export async function getBinanceMarketDetail(base, symbol, intervals, fetchImpl 
     if (outcome.status === "fulfilled") { data[key] = outcome.value.body; sources.push({ exchange: "binance", endpoint: outcome.value.endpoint, latency_ms: outcome.value.latency_ms, status: "OK" }); }
     else { data[key] = null; warnings.push(`${key}: ${safeError(outcome.reason)}`); }
   }
-  return { exchange: "binance", symbol, data, received_at: new Date().toISOString(), latency_ms: Date.now() - started, sources, quality: { status: sources.length === requests.length ? "OK" : sources.length > 0 ? "DEGRADED" : "UNAVAILABLE", completeness: sources.length / requests.length, warnings } };
+  return { exchange: "binance", symbol, data, normalized: normalizeBinanceDetail(data, symbol, intervals), received_at: new Date().toISOString(), latency_ms: Date.now() - started, sources, quality: { status: sources.length === requests.length ? "OK" : sources.length > 0 ? "DEGRADED" : "UNAVAILABLE", completeness: sources.length / requests.length, warnings } };
 }
 
 export function safeError(error) { const message = String(error?.message ?? "upstream error"); return message.replace(/https?:\/\/\S+/gi, "[upstream-url]").slice(0, 160); }
 export function upstreamStatus(error) { if (error?.status === 429) return 503; if (error?.status >= 500) return 502; return 502; }
 export function timestampToIso(ms) { return toIso(ms); }
+
+
+function firstValue(value) {
+  if (Array.isArray(value)) return value[0] ?? null;
+  if (value && Array.isArray(value.list)) return value.list[0] ?? null;
+  return value ?? null;
+}
+
+function asNumber(value) {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
+function normalizeLevels(levels) {
+  return (levels ?? []).map((level) => ({
+    price: String(level[0] ?? ""),
+    quantity: String(level[1] ?? ""),
+    notional: String((asNumber(level[0]) ?? 0) * (asNumber(level[1]) ?? 0))
+  }));
+}
+
+function normalizeCandles(raw, exchange, interval) {
+  const duration = Number(interval) * 60_000;
+  const now = Date.now();
+  const candles = (raw ?? []).map((row) => {
+    if (exchange === "bybit") {
+      const open = Number(row[0]);
+      const closeTime = open + duration - 1;
+      return {
+        open_time: new Date(open).toISOString(),
+        close_time: new Date(closeTime).toISOString(),
+        open: String(row[1]), high: String(row[2]), low: String(row[3]), close: String(row[4]),
+        base_volume: String(row[5]), quote_volume: String(row[6] ?? ""),
+        closed: closeTime < now
+      };
+    }
+    const open = Number(row[0]);
+    const closeTime = Number(row[6] ?? (open + duration - 1));
+    return {
+      open_time: new Date(open).toISOString(),
+      close_time: new Date(closeTime).toISOString(),
+      open: String(row[1]), high: String(row[2]), low: String(row[3]), close: String(row[4]),
+      base_volume: String(row[5]), quote_volume: String(row[7] ?? ""),
+      closed: closeTime < now
+    };
+  });
+  return candles.sort((a, b) => Date.parse(a.open_time) - Date.parse(b.open_time));
+}
+
+function summarizeTrades(raw, exchange) {
+  const trades = (raw ?? []).map((row) => {
+    if (exchange === "bybit") {
+      const side = String(row.side ?? "").toLowerCase() === "buy" ? "BUY" : "SELL";
+      return { id: String(row.execId ?? row.tradeId ?? ""), price: String(row.price ?? ""), quantity: String(row.size ?? row.qty ?? ""), aggressor_side: side, timestamp: toIso(row.time ?? row.execTime), block_trade: Boolean(row.isBlockTrade) };
+    }
+    const buyerMaker = Boolean(row.m);
+    return { id: String(row.a ?? row.id ?? ""), price: String(row.p ?? ""), quantity: String(row.q ?? ""), aggressor_side: buyerMaker ? "SELL" : "BUY", timestamp: toIso(row.T ?? row.time), block_trade: false };
+  }).filter((trade) => trade.price && trade.quantity);
+  const buyQuantity = trades.filter((x) => x.aggressor_side === "BUY").reduce((sum, x) => sum + (asNumber(x.quantity) ?? 0), 0);
+  const sellQuantity = trades.filter((x) => x.aggressor_side === "SELL").reduce((sum, x) => sum + (asNumber(x.quantity) ?? 0), 0);
+  return {
+    trades,
+    window_summary: {
+      trade_count: trades.length,
+      aggressive_buy_quantity: String(buyQuantity),
+      aggressive_sell_quantity: String(sellQuantity),
+      net_taker_delta_quantity: String(buyQuantity - sellQuantity),
+      note: "Window delta is calculated from the returned public trades only; it is not cumulative historical CVD."
+    }
+  };
+}
+
+function normalizeDepth(raw, exchange) {
+  const bidsRaw = exchange === "bybit" ? (raw?.b ?? raw?.bids ?? []) : (raw?.bids ?? []);
+  const asksRaw = exchange === "bybit" ? (raw?.a ?? raw?.asks ?? []) : (raw?.asks ?? []);
+  const bids = normalizeLevels(bidsRaw);
+  const asks = normalizeLevels(asksRaw);
+  const bidNotional = bids.reduce((sum, x) => sum + (asNumber(x.notional) ?? 0), 0);
+  const askNotional = asks.reduce((sum, x) => sum + (asNumber(x.notional) ?? 0), 0);
+  const bestBid = bids[0] ?? null;
+  const bestAsk = asks[0] ?? null;
+  const bidPrice = asNumber(bestBid?.price);
+  const askPrice = asNumber(bestAsk?.price);
+  const mid = bidPrice !== null && askPrice !== null ? (bidPrice + askPrice) / 2 : null;
+  return {
+    bids, asks,
+    best_bid: bestBid?.price ?? null,
+    best_ask: bestAsk?.price ?? null,
+    spread_bps: mid && bidPrice !== null && askPrice !== null ? ((askPrice - bidPrice) / mid) * 10_000 : null,
+    bid_depth_notional: String(bidNotional),
+    ask_depth_notional: String(askNotional),
+    depth_imbalance: bidNotional + askNotional > 0 ? (bidNotional - askNotional) / (bidNotional + askNotional) : null,
+    note: "Current depth snapshot only; not historical heatmap or evidence of executed volume."
+  };
+}
+
+function normalizeBybitDetail(data, symbol, intervals) {
+  const ticker = firstValue(data.ticker);
+  const depth = normalizeDepth(data.orderbook, "bybit");
+  const tape = summarizeTrades(data.trades, "bybit");
+  const openInterest = firstValue(data.open_interest);
+  const funding = firstValue(data.funding_history);
+  const candles = {};
+  for (const interval of intervals) candles[interval] = normalizeCandles(data["kline_" + interval], "bybit", interval);
+  return {
+    exchange: "bybit", symbol,
+    ticker: ticker ? {
+      last_price: ticker.lastPrice ?? null, mark_price: ticker.markPrice ?? null, index_price: ticker.indexPrice ?? null,
+      bid_price: ticker.bid1Price ?? depth.best_bid, ask_price: ticker.ask1Price ?? depth.best_ask,
+      quote_volume_24h: ticker.turnover24h ?? null, base_volume_24h: ticker.volume24h ?? null,
+      price_change_pct_24h: ticker.price24hPcnt ?? null, funding_rate: ticker.fundingRate ?? null,
+      next_funding_time: toIso(ticker.nextFundingTime), open_interest_value: ticker.openInterestValue ?? null
+    } : null,
+    orderbook: depth,
+    tape,
+    open_interest: openInterest ? { value: openInterest.openInterest ?? null, timestamp: toIso(openInterest.timestamp) } : null,
+    funding: funding ? { rate: funding.fundingRate ?? null, funding_time: toIso(funding.fundingRateTimestamp ?? funding.fundingTime) } : null,
+    candles
+  };
+}
+
+function normalizeBinanceDetail(data, symbol, intervals) {
+  const ticker = data.ticker ?? null;
+  const bookTicker = data.book_ticker ?? null;
+  const premium = data.premium_index ?? null;
+  const depth = normalizeDepth(data.orderbook, "binance");
+  const tape = summarizeTrades(data.trades, "binance");
+  const funding = firstValue(data.funding_history);
+  const candles = {};
+  for (const interval of intervals) candles[interval] = normalizeCandles(data["kline_" + interval], "binance", interval);
+  return {
+    exchange: "binance", symbol,
+    ticker: ticker ? {
+      last_price: ticker.lastPrice ?? null, mark_price: premium?.markPrice ?? null, index_price: premium?.indexPrice ?? null,
+      bid_price: bookTicker?.bidPrice ?? depth.best_bid, ask_price: bookTicker?.askPrice ?? depth.best_ask,
+      quote_volume_24h: ticker.quoteVolume ?? null, base_volume_24h: ticker.volume ?? null,
+      price_change_pct_24h: ticker.priceChangePercent ?? null, funding_rate: premium?.lastFundingRate ?? funding?.fundingRate ?? null,
+      next_funding_time: toIso(premium?.nextFundingTime), open_interest_value: data.open_interest?.openInterest ?? null
+    } : null,
+    orderbook: depth,
+    tape,
+    open_interest: data.open_interest ? { value: data.open_interest.openInterest ?? null, timestamp: new Date().toISOString() } : null,
+    funding: funding ? { rate: funding.fundingRate ?? null, funding_time: toIso(funding.fundingTime) } : null,
+    candles
+  };
+}
+
+function spreadBps(bid, ask) {
+  const b = asNumber(bid), a = asNumber(ask);
+  if (b === null || a === null || b <= 0 || a <= 0 || a < b) return null;
+  const mid = (a + b) / 2;
+  return mid > 0 ? ((a - b) / mid) * 10_000 : null;
+}
+
+export async function getRankedUniverse(env, { limit = 10, minQuoteTurnover = 1_000_000 } = {}, fetchImpl = fetch) {
+  const baseBybit = env.BYBIT_BASE_URL || "https://api.bybit.com";
+  const baseBinance = env.BINANCE_BASE_URL || "https://fapi.binance.com";
+  const universePromise = getUniverse(env, fetchImpl);
+  const bybitTickerPromise = getJson(url(baseBybit, "/v5/market/tickers", { category: "linear" }), fetchImpl).then((x) => bybitResult(x.body));
+  const binanceTickerPromise = getJson(url(baseBinance, "/fapi/v1/ticker/24hr"), fetchImpl).then((x) => x.body);
+  const binanceBookPromise = getJson(url(baseBinance, "/fapi/v1/ticker/bookTicker"), fetchImpl).then((x) => x.body);
+  const [universeResult, bybitResultSet, binanceResultSet, binanceBookSet] = await Promise.allSettled([universePromise, bybitTickerPromise, binanceTickerPromise, binanceBookPromise]);
+  const warnings = [];
+  const universe = universeResult.status === "fulfilled" ? universeResult.value : null;
+  if (!universe) warnings.push("Instrument universe unavailable: " + safeError(universeResult.reason));
+  const bybitTickers = bybitResultSet.status === "fulfilled" ? (bybitResultSet.value?.list ?? []) : [];
+  if (bybitResultSet.status !== "fulfilled") warnings.push("Bybit ticker feed unavailable: " + safeError(bybitResultSet.reason));
+  const binanceTickers = binanceResultSet.status === "fulfilled" ? (Array.isArray(binanceResultSet.value) ? binanceResultSet.value : []) : [];
+  if (binanceResultSet.status !== "fulfilled") warnings.push("Binance ticker feed unavailable: " + safeError(binanceResultSet.reason));
+  const binanceBooks = binanceBookSet.status === "fulfilled" ? (Array.isArray(binanceBookSet.value) ? binanceBookSet.value : []) : [];
+  if (binanceBookSet.status !== "fulfilled") warnings.push("Binance book ticker feed unavailable: " + safeError(binanceBookSet.reason));
+  const bybitMeta = new Map((universe?.instruments ?? []).map((x) => [x.canonical_symbol, x.venues?.bybit]).filter(([,v]) => v));
+  const binanceMeta = new Map((universe?.instruments ?? []).map((x) => [x.canonical_symbol, x.venues?.binance]).filter(([,v]) => v));
+  const bybitTickerMap = new Map(bybitTickers.map((x) => [x.symbol, x]));
+  const binanceTickerMap = new Map(binanceTickers.map((x) => [x.symbol, x]));
+  const binanceBookMap = new Map(binanceBooks.map((x) => [x.symbol, x]));
+  const candidates = [];
+  for (const symbol of new Set([...bybitMeta.keys(), ...binanceMeta.keys()])) {
+    const bm = bybitMeta.get(symbol), nm = binanceMeta.get(symbol);
+    const bt = bybitTickerMap.get(symbol), nt = binanceTickerMap.get(symbol), nb = binanceBookMap.get(symbol);
+    const bybitTurnover = asNumber(bt?.turnover24h) ?? 0;
+    const binanceTurnover = asNumber(nt?.quoteVolume) ?? 0;
+    const totalTurnover = bybitTurnover + binanceTurnover;
+    if (totalTurnover < minQuoteTurnover) continue;
+    const bybitSpread = spreadBps(bt?.bid1Price, bt?.ask1Price);
+    const binanceSpread = spreadBps(nb?.bidPrice, nb?.askPrice);
+    const spreads = [bybitSpread, binanceSpread].filter((x) => x !== null);
+    const bestSpread = spreads.length ? Math.min(...spreads) : null;
+    const turnoverScore = Math.min(7, Math.log10(Math.max(totalTurnover, 1)) * 0.75);
+    const spreadScore = bestSpread === null ? 0 : bestSpread <= 2 ? 2.5 : bestSpread <= 5 ? 2 : bestSpread <= 10 ? 1 : 0.25;
+    const venueScore = bm && nm ? 0.5 : 0;
+    const rankScore = Math.max(0, Math.min(10, turnoverScore + spreadScore + venueScore));
+    candidates.push({
+      symbol, market_type: "linear_perpetual", quote_asset: "USDT", settlement_asset: "USDT",
+      venues: {
+        ...(bm ? { bybit: { quote_turnover_24h: String(bybitTurnover), last_price: bt?.lastPrice ?? null, spread_bps: bybitSpread, contract: bm } } : {}),
+        ...(nm ? { binance: { quote_turnover_24h: String(binanceTurnover), last_price: nt?.lastPrice ?? null, spread_bps: binanceSpread, contract: nm } } : {})
+      },
+      quote_turnover_24h_combined: String(totalTurnover),
+      best_observed_spread_bps: bestSpread,
+      liquidity_rank_score: Number(rankScore.toFixed(2)),
+      score_meaning: "Liquidity shortlist score only; not the AUREON trade-quality score and not a win probability."
+    });
+  }
+  candidates.sort((a,b) => Number(b.quote_turnover_24h_combined) - Number(a.quote_turnover_24h_combined) || b.liquidity_rank_score - a.liquidity_rank_score);
+  const ranked = candidates.slice(0, Math.max(1, Math.min(10, limit))).map((x, index) => ({ rank: index + 1, ...x }));
+  const sourceCount = [universeResult, bybitResultSet, binanceResultSet, binanceBookSet].filter((x) => x.status === "fulfilled").length;
+  return {
+    candidates: ranked,
+    eligible_market_count: candidates.length,
+    ranking_method: "Combined 24h USDT quote turnover, best observed top-of-book spread, and dual-venue availability. This is a liquidity shortlist, not a signal ranking.",
+    generated_at: new Date().toISOString(),
+    sources: [
+      ...(universe?.sources ?? []),
+      ...(bybitTickerPromise && bybitResultSet.status === "fulfilled" ? [{ exchange: "bybit", endpoint: "/v5/market/tickers", status: "OK" }] : []),
+      ...(binanceResultSet.status === "fulfilled" ? [{ exchange: "binance", endpoint: "/fapi/v1/ticker/24hr", status: "OK" }] : []),
+      ...(binanceBookSet.status === "fulfilled" ? [{ exchange: "binance", endpoint: "/fapi/v1/ticker/bookTicker", status: "OK" }] : [])
+    ],
+    quality: { status: sourceCount === 4 ? "OK" : sourceCount > 0 ? "DEGRADED" : "UNAVAILABLE", completeness: sourceCount / 4, warnings }
+  };
+}

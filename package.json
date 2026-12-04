@@ -3,7 +3,9 @@
   "version": "0.2.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "test": "node --test",
     "dev": "wrangler dev",
@@ -11,5 +13,7 @@
     "typecheck": "node --check src/index.js && node --check src/exchanges.js && node --check src/validation.js",
     "validate:skill": "node scripts/validate-skill.mjs"
   },
-  "devDependencies": { "wrangler": "^4.0.0" }
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
 }
