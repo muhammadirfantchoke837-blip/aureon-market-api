@@ -333,9 +333,9 @@ export async function getRankedUniverse(env, { limit = 10, minQuoteTurnover = 1_
       score_meaning: "Liquidity shortlist score only; not the AUREON trade-quality score and not a win probability."
     });
   }
-  candidates.sort((a,b) => Number(b.quote_turnover_24h_combined) - Number(a.quote_turnover_24h_combined) || b.liquidity_rank_score - a.liquidity_rank_score);
+  candidates.sort((a,b) => b.liquidity_rank_score - a.liquidity_rank_score || Number(b.quote_turnover_24h_combined) - Number(a.quote_turnover_24h_combined));
   const ranked = candidates.slice(0, Math.max(1, Math.min(10, limit))).map((x, index) => ({ rank: index + 1, ...x }));
-  const sourceCount = [universeResult, bybitResultSet, binanceResultSet, binanceBookSet].filter((x) => x.status === "fulfilled").length;
+  const sourceCount = (universe?.sources?.length ?? 0) + (bybitResultSet.status === "fulfilled" ? 1 : 0) + (binanceResultSet.status === "fulfilled" ? 1 : 0) + (binanceBookSet.status === "fulfilled" ? 1 : 0);
   return {
     candidates: ranked,
     eligible_market_count: candidates.length,
@@ -347,6 +347,6 @@ export async function getRankedUniverse(env, { limit = 10, minQuoteTurnover = 1_
       ...(binanceResultSet.status === "fulfilled" ? [{ exchange: "binance", endpoint: "/fapi/v1/ticker/24hr", status: "OK" }] : []),
       ...(binanceBookSet.status === "fulfilled" ? [{ exchange: "binance", endpoint: "/fapi/v1/ticker/bookTicker", status: "OK" }] : [])
     ],
-    quality: { status: sourceCount === 4 ? "OK" : sourceCount > 0 ? "DEGRADED" : "UNAVAILABLE", completeness: sourceCount / 4, warnings }
+    quality: { status: sourceCount === 4 ? "OK" : sourceCount > 0 ? "DEGRADED" : "UNAVAILABLE", completeness: sourceCount / 5, warnings }
   };
 }

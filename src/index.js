@@ -12,13 +12,17 @@ function json(data, status = 200, headers = {}) {
   });
 }
 
+function allowedOrigins(env) {
+  return (env.ALLOWED_ORIGINS || env.ALLOWED_ORIGIN || "").split(",").map((value) => value.trim()).filter(Boolean);
+}
+
 function corsHeaders(request, env) {
   const origin = request.headers.get("origin");
-  if (!origin || !env.ALLOWED_ORIGIN || origin !== env.ALLOWED_ORIGIN) return {};
+  if (!origin || !allowedOrigins(env).includes(origin)) return {};
   return {
     "access-control-allow-origin": origin,
     "access-control-allow-methods": "GET,POST,OPTIONS",
-    "access-control-allow-headers": "Authorization,Content-Type,Idempotency-Key",
+    "access-control-allow-headers": "Authorization,Content-Type,Idempotency-Key,X-API-Key,MCP-Protocol-Version,Mcp-Method,Mcp-Name",
     "access-control-max-age": "600",
     "vary": "Origin"
   };
@@ -133,9 +137,9 @@ async function handle(request, env) {
 export default {
   async fetch(request, env) {
     const origin = request.headers.get("origin");
-    const allowedOrigins = (env.ALLOWED_ORIGINS || env.ALLOWED_ORIGIN || "").split(",").map((x) => x.trim()).filter(Boolean);
+    const originAllowlist = allowedOrigins(env);
     // Reject disallowed browser origins before request handling so a rejected POST cannot mutate D1.
-    if (origin && !allowedOrigins.includes(origin)) {
+    if (origin && !originAllowlist.includes(origin)) {
       return json(errorEnvelope("ORIGIN_NOT_ALLOWED", "Origin is not allowed."), 403);
     }
     const headers = corsHeaders(request, env);

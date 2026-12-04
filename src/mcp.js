@@ -1,4 +1,5 @@
 const PROTOCOL_VERSION = "2025-03-26";
+const MODERN_PROTOCOL_VERSION = "2026-07-28";
 const SERVER_INFO = { name: "aureon-market-analyst", version: "1.0.0" };
 
 const tools = [
@@ -38,10 +39,16 @@ export async function handleMcp(request, env, callApi) {
   }
   if (!body || body.jsonrpc !== "2.0" || typeof body.method !== "string") return json(rpcError(body?.id, -32600, "Invalid JSON-RPC request."), 400);
   const id = body.id;
+  const headerVersion = request.headers.get("mcp-protocol-version");
+  const metaVersion = body.params?._meta?.["io.modelcontextprotocol/protocolVersion"];
+  if (headerVersion && metaVersion && headerVersion !== metaVersion) return json(rpcError(id, -32600, "HeaderMismatch: MCP-Protocol-Version does not match request metadata."), 400);
+  if (headerVersion === MODERN_PROTOCOL_VERSION && request.headers.get("mcp-method") && request.headers.get("mcp-method") !== body.method) return json(rpcError(id, -32600, "HeaderMismatch: Mcp-Method does not match the JSON-RPC method."), 400);
+  if (headerVersion === MODERN_PROTOCOL_VERSION && body.method === "tools/call" && request.headers.get("mcp-name") && request.headers.get("mcp-name") !== body.params?.name) return json(rpcError(id, -32600, "HeaderMismatch: Mcp-Name does not match the requested tool."), 400);
   if (body.method === "notifications/initialized" || (body.method.startsWith("notifications/") && id === undefined)) return new Response(null, { status: 202 });
+  if (body.method === "server/discover") return json(response(id, { protocolVersions: [MODERN_PROTOCOL_VERSION, "2025-11-25", "2025-06-18", "2025-03-26"], capabilities: { tools: { listChanged: false } }, serverInfo: SERVER_INFO }));
   if (body.method === "initialize") {
     const requested = body.params?.protocolVersion ?? PROTOCOL_VERSION;
-    const supported = ["2025-03-26", "2025-06-18", "2025-11-25"];
+    const supported = ["2025-03-26", "2025-06-18", "2025-11-25", MODERN_PROTOCOL_VERSION];
     const protocolVersion = supported.includes(requested) ? requested : PROTOCOL_VERSION;
     return json(response(id, {
       protocolVersion,

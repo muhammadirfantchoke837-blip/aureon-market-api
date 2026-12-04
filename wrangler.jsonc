@@ -4,8 +4,12 @@
   "main": "src/index.js",
   "compatibility_date": "2026-12-04",
   "workers_dev": true,
-  "observability": { "enabled": true },
-  "triggers": { "crons": [] },
+  "observability": {
+    "enabled": true
+  },
+  "triggers": {
+    "crons": []
+  },
   "d1_databases": [
     {
       "binding": "DB",
@@ -19,6 +23,7 @@
     "BYBIT_BASE_URL": "https://api.bybit.com",
     "BINANCE_BASE_URL": "https://fapi.binance.com",
     "AUREON_API_VERSION": "1.0.0",
-    "PAPER_STARTING_EQUITY": "100"
+    "PAPER_STARTING_EQUITY": "100",
+    "ALLOWED_ORIGINS": "https://claude.ai,https://chatgpt.com,https://chat.openai.com"
   }
 }
