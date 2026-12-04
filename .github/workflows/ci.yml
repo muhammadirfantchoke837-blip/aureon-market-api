@@ -58,9 +58,12 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-      - name: Verify no deployment workflow is present
+      - name: Validate deployment workflow is manual-only
         run: |
-          if find .github/workflows -maxdepth 1 -type f ! -name 'ci.yml' | grep -q .; then
-            echo 'Unexpected workflow found. Review before enabling deployments.'
+          test -f .github/workflows/deploy-worker.yml
+          grep -q 'workflow_dispatch:' .github/workflows/deploy-worker.yml
+          if grep -Eq '^[[:space:]]+(push|pull_request|schedule):' .github/workflows/deploy-worker.yml; then
+            echo 'Deployment workflow must remain manual-only'
             exit 1
           fi
+          npm run validate:deploy

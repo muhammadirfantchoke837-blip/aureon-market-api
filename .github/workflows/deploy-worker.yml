@@ -1,0 +1,98 @@
+name: AUREON Manual Cloudflare Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: Type DEPLOY_AUREON to deploy the separate AUREON Worker and D1 migration
+        required: true
+        type: choice
+        options:
+          - NO
+          - DEPLOY_AUREON
+      d1_database_id:
+        description: UUID of the separately created Cloudflare D1 database named aureon-paper-db
+        required: true
+        type: string
+      worker_url:
+        description: Exact workers.dev URL, e.g. https://aureon-market-api.your-subdomain.workers.dev
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    if: inputs.confirmation == 'DEPLOY_AUREON'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      AUREON_API_TOKEN: ${{ secrets.AUREON_API_TOKEN }}
+      WORKER_URL: ${{ inputs.worker_url }}
+      AUREON_D1_DATABASE_ID: ${{ inputs.d1_database_id }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+
+      - name: Validate confirmation, secrets and Worker URL
+        shell: bash
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || (echo "Missing CLOUDFLARE_API_TOKEN repository secret" && exit 1)
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || (echo "Missing CLOUDFLARE_ACCOUNT_ID repository secret" && exit 1)
+          test -n "$AUREON_API_TOKEN" || (echo "Missing AUREON_API_TOKEN repository secret" && exit 1)
+          [[ "${#AUREON_API_TOKEN}" -ge 32 ]] || (echo "AUREON_API_TOKEN must contain at least 32 characters" && exit 1)
+          [[ "$WORKER_URL" =~ ^https://[A-Za-z0-9.-]+\.workers\.dev$ ]] || (echo "worker_url must be an HTTPS workers.dev URL" && exit 1)
+
+      - name: Configure D1 ID for this runner only
+        run: node scripts/set-d1-id.mjs "$AUREON_D1_DATABASE_ID"
+
+      - name: Install Wrangler
+        run: npm install --no-save wrangler@4
+
+      - name: Run checks before deployment
+        run: |
+          npm run typecheck
+          npm test
+          npm run validate:skill
+          npm run validate:deploy
+          node --check src/mcp.js
+
+      - name: Apply only AUREON's D1 migration
+        run: npx wrangler d1 migrations apply aureon-paper-db --remote --config wrangler.jsonc
+
+      - name: Deploy AUREON Worker
+        run: npx wrangler deploy --config wrangler.jsonc
+
+      - name: Store AUREON app token as Worker secret
+        shell: bash
+        run: printf '%s' "$AUREON_API_TOKEN" | npx wrangler secret put AUREON_API_TOKEN --config wrangler.jsonc
+
+      - name: Verify health and single paper account
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error "$WORKER_URL/health" | tee /tmp/aureon-health.json
+          curl --fail --silent --show-error "$WORKER_URL/v1/paper/account" -H "Authorization: Bearer $AUREON_API_TOKEN" | tee /tmp/aureon-account.json
+          curl --fail --silent --show-error "$WORKER_URL/public/v1/market/rank?limit=10" | tee /tmp/aureon-rank.json
+          curl --fail --silent --show-error -X POST "$WORKER_URL/mcp" -H "Authorization: Bearer $AUREON_API_TOKEN" -H "Content-Type: application/json" -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | tee /tmp/aureon-mcp.json
+          node -e "const h=require('/tmp/aureon-health.json');const a=require('/tmp/aureon-account.json');const r=require('/tmp/aureon-rank.json');const m=require('/tmp/aureon-mcp.json');if(h.live_order_routes!==false)throw Error('Live order surface detected');if(!a.data||a.data.account_id!=='main')throw Error('Paper account not initialized');if(!Array.isArray(r.data))throw Error('Market rank response malformed');if(!m.result||!m.result.tools?.some(t=>t.name==='aureon_rank_usdt_perpetuals'))throw Error('MCP ranking tool missing');console.log('AUREON verified. Market quality:',r.quality?.status,'candidates:',r.data.length);"
+
+      - name: Deployment summary
+        if: always()
+        run: |
+          {
+            echo "## AUREON deployment"
+            echo "- Worker: aureon-market-api"
+            echo "- D1: aureon-paper-db"
+            echo "- Exchange access: public GET only"
+            echo "- Live order routes: none"
+            echo "- Cron: disabled"
+            echo "- Paper execution: disabled pending separate simulator tests"
+            echo "- MCP: $WORKER_URL/mcp"
+            echo "- Public market rank: $WORKER_URL/public/v1/market/rank?limit=10"
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -153,3 +153,16 @@ test("public data surface does not expose paper account or mutation routes", asy
   const response = await worker.fetch(new Request("https://aureon.test/public/v1/paper/account"), env);
   assert.equal(response.status, 404);
 });
+
+
+test("MCP tools/call can reach the internal health route", async () => {
+  const response = await worker.fetch(new Request("https://aureon.test/mcp", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-api-key": env.AUREON_API_TOKEN },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "aureon_check_health", arguments: {} } })
+  }), env);
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  assert.equal(body.result.isError, false);
+  assert.match(body.result.content[0].text, /public-read-only/);
+});

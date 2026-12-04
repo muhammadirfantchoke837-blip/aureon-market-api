@@ -36,3 +36,6 @@ See docs/IMPLEMENTATION_STATUS.md. The current foundation does not yet perform a
 ## Cloudflare
 Worker: aureon-market-api. D1: aureon-paper-db. wrangler.jsonc intentionally contains a placeholder database ID. Replace it only after creating the separate AUREON D1 database. Keep Cron empty. Never point AUREON at EdgeDesk's Worker or D1.
 
+
+## Cloudflare deployment
+Follow docs/CLOUDFLARE_DEPLOYMENT.md. Create the separate D1, create the Worker, add three GitHub Actions secrets and run the manual-only workflow. It never enables Cron or paper execution.
